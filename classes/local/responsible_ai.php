@@ -225,6 +225,42 @@ class responsible_ai {
     }
 
     /**
+     * HTML for the settings page: the learner notice as learners see it, with sample values.
+     *
+     * Built as one line of HTML because admin setting descriptions pass through Markdown.
+     *
+     * @return string HTML.
+     */
+    public static function notice_preview_html(): string {
+        global $USER;
+        $name = get_string('learnernotice_preview_teacher', 'mod_aiactivities');
+        if (isloggedin() && !isguestuser()) {
+            $name = fullname($USER);
+        }
+        $message = get_string('ainotice_reviewed', 'mod_aiactivities', (object)[
+            'name' => $name,
+            'date' => userdate(time(), get_string('strftimedate', 'langconfig')),
+        ]);
+        $notice = \html_writer::span(\html_writer::tag('i', '', ['class' => 'fa-solid fa-wand-magic-sparkles']),
+                'ala-ai-notice-icon', ['aria-hidden' => 'true']) .
+            \html_writer::span(
+                \html_writer::span(get_string('ainotice_badge', 'mod_aiactivities'),
+                    'mds-badge badge mds-badge--subtle mds-badge--info ala-ai-notice-badge') . ' ' .
+                \html_writer::span(s($message)) . ' ' .
+                \html_writer::span(get_string('ainotice_voice', 'mod_aiactivities'), 'ala-ai-notice-voice'),
+                'ala-ai-notice-text'
+            ) .
+            \html_writer::span(get_string('ainotice_about', 'mod_aiactivities'), 'ala-ai-notice-link');
+        $state = self::learner_notice_enabled() ? 'learnernotice_preview_on' : 'learnernotice_preview_off';
+        $html = \html_writer::div(
+            \html_writer::div($notice, 'ala-ai-notice') .
+            \html_writer::div(get_string($state, 'mod_aiactivities'), 'ala-help ala-settings-preview-note'),
+            'ala-container mds-premium ala-settings-preview'
+        );
+        return str_replace(["\r", "\n"], ' ', $html);
+    }
+
+    /**
      * Template context for the AI notice and marker shown with the activities.
      *
      * @param \stdClass $instance The aiactivities record.

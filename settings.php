@@ -88,6 +88,13 @@ if ($hassiteconfig) {
         1
     ));
 
+    // A preview of the learner notice, so admins can see what the setting above shows.
+    $settings->add(new admin_setting_description(
+        'mod_aiactivities/learnernotice_preview',
+        get_string('learnernotice_preview', 'mod_aiactivities'),
+        \mod_aiactivities\local\responsible_ai::notice_preview_html()
+    ));
+
     $settings->add(new admin_setting_configcheckbox(
         'mod_aiactivities/aipaused',
         get_string('aipaused', 'mod_aiactivities'),
