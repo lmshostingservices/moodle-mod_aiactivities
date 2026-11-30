@@ -29,6 +29,11 @@ namespace mod_aiactivities\event;
  *
  * @property-read array $other {
  *      - int activitycount: activities in the released set.
+ *      - int previewedcount: activities the teacher opened before releasing.
+ *      - int reviewseconds: seconds spent on the review, measured in the browser.
+ *      - int generatedcount: activities the AI produced.
+ *      - int editcount: edits the teacher saved to the set.
+ *      - int removecount: activities removed from the set.
  * }
  */
 class activities_released extends \core\event\base {
@@ -59,8 +64,11 @@ class activities_released extends \core\event\base {
      */
     public function get_description() {
         $count = (int)($this->other['activitycount'] ?? 0);
+        $opened = (int)($this->other['previewedcount'] ?? 0);
+        $seconds = (int)($this->other['reviewseconds'] ?? 0);
         return "The user with id '$this->userid' checked and released $count AI-generated activities to learners in the " .
-            "AI Learning Activities instance with course module id '$this->contextinstanceid'.";
+            "AI Learning Activities instance with course module id '$this->contextinstanceid', after opening $opened of " .
+            "them over $seconds seconds.";
     }
 
     /**

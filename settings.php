@@ -71,7 +71,12 @@ if ($hassiteconfig) {
     $settings->add(new admin_setting_heading(
         'mod_aiactivities/responsibleai_heading',
         get_string('responsibleai_heading', 'mod_aiactivities'),
-        get_string('responsibleai_heading_desc', 'mod_aiactivities')
+        get_string('responsibleai_heading_desc', 'mod_aiactivities') . ' ' .
+            get_string(
+                'responsibleai_heading_report',
+                'mod_aiactivities',
+                (new moodle_url('/mod/aiactivities/responsibleai.php'))->out(false)
+            )
     ));
 
     $settings->add(new admin_setting_configcheckbox(
@@ -107,4 +112,21 @@ if ($hassiteconfig) {
         get_string('credits_heading', 'mod_aiactivities'),
         get_string('credits_info', 'mod_aiactivities')
     ));
+
+    // The plugin's settings and the responsible AI overview sit together in one folder.
+    $ADMIN->add($parentnodename, new admin_category(
+        'modaiactivitiesfolder',
+        new lang_string('pluginname', 'mod_aiactivities'),
+        $module->is_enabled() === false
+    ));
+    $ADMIN->add('modaiactivitiesfolder', $settings);
+    $ADMIN->add('modaiactivitiesfolder', new admin_externalpage(
+        'mod_aiactivities_responsibleai',
+        new lang_string('responsibleai_report', 'mod_aiactivities'),
+        new moodle_url('/mod/aiactivities/responsibleai.php'),
+        'moodle/site:config',
+        $module->is_enabled() === false
+    ));
+    // Added above, so core must not add it again.
+    $settings = null;
 }

@@ -303,7 +303,8 @@ switch ($action) {
             $content,
             $options,
             $context,
-            $ownai['text'] ? 'ownai' : 'lmslabs'
+            $ownai['text'] ? 'ownai' : 'lmslabs',
+            optional_param('jobid', '', PARAM_ALPHANUMEXT)
         );
 
         echo json_encode(['ok' => true, 'activities' => $activities, 'typesapplied' => $typesapplied]
@@ -400,6 +401,13 @@ switch ($action) {
         $update->activitiesjson = \mod_aiactivities\manifest_storage::compress(json_encode($allactivities));
         $update->timemodified = time();
         $DB->update_record('aiactivities', $update);
+        \mod_aiactivities\local\responsible_ai::count_change($instance->id, 'editcount');
+
+        \mod_aiactivities\event\activity_edited::create([
+            'objectid' => $instance->id,
+            'context' => $context,
+            'other' => ['position' => $activityindex + 1, 'type' => (string)($updatedactivity['type'] ?? '')],
+        ])->trigger();
 
         echo json_encode(['ok' => true]);
         break;
@@ -472,6 +480,7 @@ switch ($action) {
         );
 
         $transaction->allow_commit();
+        \mod_aiactivities\local\responsible_ai::count_change($instance->id, 'removecount');
 
         \mod_aiactivities\event\activity_removed::create([
             'objectid' => $instance->id,
@@ -548,6 +557,8 @@ switch ($action) {
         );
 
         $transaction->allow_commit();
+        // An undone removal is no longer a change to the set.
+        \mod_aiactivities\local\responsible_ai::count_change($instance->id, 'removecount', -1);
 
         echo json_encode(['ok' => true, 'activities' => $allactivities, 'attemptsupdated' => $attempts]);
         break;
@@ -563,7 +574,14 @@ switch ($action) {
             echo json_encode(['ok' => false, 'error' => get_string('error_no_activities', 'mod_aiactivities')]);
             break;
         }
-        $instance = \mod_aiactivities\local\responsible_ai::release($instance, $cm, $context, (int)$USER->id);
+        $instance = \mod_aiactivities\local\responsible_ai::release(
+            $instance,
+            $cm,
+            $context,
+            (int)$USER->id,
+            optional_param('reviewseconds', 0, PARAM_INT),
+            optional_param('previewed', 0, PARAM_INT)
+        );
         echo json_encode(['ok' => true] + aiactivities_review_state($instance->id));
         break;
 
@@ -831,6 +849,7 @@ function aiactivities_apply_type_filter(array $activities, array $types): array 
  * @param array $options Options as returned by aiactivities_read_generation_options().
  * @param \context_module|null $context The module context, to record the generation in the log.
  * @param string $engine Which AI wrote the set: lmslabs or ownai.
+ * @param string $requestid The generation job ID, if there was one.
  * @return void
  */
 function aiactivities_store_activities(
@@ -839,7 +858,8 @@ function aiactivities_store_activities(
     string $content,
     array $options,
     ?\context_module $context = null,
-    string $engine = 'lmslabs'
+    string $engine = 'lmslabs',
+    string $requestid = ''
 ): void {
     global $DB;
 
@@ -861,7 +881,7 @@ function aiactivities_store_activities(
     }
 
     // A new set is AI output nobody has checked yet: it waits for a teacher when the site asks for that.
-    \mod_aiactivities\local\responsible_ai::apply_new_set($update);
+    \mod_aiactivities\local\responsible_ai::apply_new_set($update, count($activities));
     $DB->update_record('aiactivities', $update);
 
     if ($context !== null) {
@@ -872,7 +892,8 @@ function aiactivities_store_activities(
             count($activities),
             $engine,
             (string)$options['language'],
-            !empty($options['voiceoverenabled'])
+            !empty($options['voiceoverenabled']),
+            $requestid
         );
     }
 }

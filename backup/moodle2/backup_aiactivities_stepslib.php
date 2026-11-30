@@ -39,6 +39,7 @@ class backup_aiactivities_activity_structure_step extends backup_activity_struct
             'content', 'language', 'activitycount', 'activitiesjson',
             'completionallcorrect', 'voiceoverenabled', 'voicegender', 'voiceid',
             'activitytypes', 'reviewstatus', 'reviewedby', 'timereviewed', 'timegenerated',
+            'generatedcount', 'editcount', 'removecount', 'previewedcount', 'reviewseconds',
             'timecreated', 'timemodified',
         ];
         $aiactivities = new backup_nested_element('aiactivities', ['id'], $instancefields);

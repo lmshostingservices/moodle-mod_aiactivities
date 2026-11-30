@@ -1,6 +1,6 @@
 # AI Learning Activities and the EU AI Act
 
-Provider's technical analysis by LMS Labs (LMS Hosting Services), 28 November 2026. This is not legal advice. It covers `mod_aiactivities` 1.13.0. Every product claim below was checked against the code in this release.
+Provider's technical analysis by LMS Labs (LMS Hosting Services), 30 November 2026. This is not legal advice. It covers `mod_aiactivities` 1.13.0. Every product claim below was checked against the code in this release.
 
 ## 1. Short answer
 
@@ -33,7 +33,7 @@ AI Learning Activities is an **AI system** (Article 3(1)) that generates **synth
 
 **Misuse to avoid (instructions for use):** do not use completion of these activities as the sole evidence for a competency decision or a recorded result without your own assessment; do not paste learner personal data into the content box. If a deployer uses the output as a recorded assessment result, they should treat it as their own assessment instrument and check it accordingly. Human involvement alone does not take a system out of Annex III scope (draft Commission guidelines, 19 May 2026), so if LMS Labs ever adds AI marking or AI-chosen learning paths to this plugin, this analysis must be redone first.
 
-## 4. Dates (re-checked 28 November 2026)
+## 4. Dates (re-checked 30 November 2026)
 
 | Duty | Applies from |
 |---|---|
@@ -70,9 +70,12 @@ The Digital Omnibus on AI (Regulation (EU) 2026/1744) entered into force on 27 J
 | Mark AI-generated content in a machine-readable way | 50(2) | Every learner page carries a schema.org `LearningResource` JSON-LD marker with IPTC `digitalSourceType` `trainedAlgorithmicMedia`, creation date and the reviewer; the player root carries `data-ai-generated`, `data-ai-digital-source-type`, `data-ai-reviewed` and `data-ai-narration`. The marker cannot be switched off | `templates/ai_notice.mustache`, `templates/player.mustache`, `responsible_ai::notice_context()` |
 | Tell people content is AI-generated | 50 (transparency, Code of Practice labelling) | "Made with AI" notice, naming the teacher who checked the set, with "About AI here"; "The narration is an AI voice" when narrated. On by default (`learnernotice`) | Learner view |
 | Human oversight before use | 14 (good practice here), 26(1) | "Check before release": new and regenerated sets stay hidden from learners until a teacher ticks "I have checked every question, answer and explanation" and releases them. On by default (`requirereview`). Learners' AJAX calls are refused until then | Teacher view, `ajax.php` `releaseset`, `view.php` |
+| Guard against automation bias | 14(4)(b) | If the teacher has not opened (previewed or edited) every activity, release asks first: "You have opened 2 of 8 activities. Learners will see all of them." The release records how many were opened and the review time | Teacher view, `responsible_ai::release()` |
+| Oversight measures for the deployer | 14, 26(5) | *Responsible AI overview* for administrators: sets awaiting a teacher, share of sets fully opened before release, share of the AI's activities teachers changed (near 0% everywhere can mean rubber-stamping), typical review time, and one row per set with who released it and when. Downloads as CSV | `responsibleai.php` (Site administration ▸ Plugins ▸ Activity modules ▸ AI Learning Activities ▸ Responsible AI overview) |
 | Ability to stop the system | 14(4)(e), 26(5) | Site-wide "Pause AI generation" for administrators, also respected by AI Course Builder. Released activities keep working | Plugin settings |
-| Record keeping | 12 (good practice here) | Moodle log events: *Activities generated with AI* (count, engine, language, narration, review required), *AI-generated activities released to learners*, *Activity removed from a generated set* | `classes/event/` |
+| Record keeping | 12 (good practice here), 26(6) | Moodle log events: *Activities generated with AI* (count, engine, provider, model where the site chose it, request ID, language, narration, review required), *AI-generated activity edited*, *Activity removed from a generated set*, *AI-generated activities released to learners* (opened count, review time, edits, removals). Keep logs for at least six months | `classes/event/` |
 | AI literacy | 4 | "Using AI responsibly" panel on the generation form: responsibility, limits, fairness, data, how to report | Teacher view |
+| Show admins what learners see | 50, 26 | Live preview of the learner notice on the settings page, next to the setting that controls it | Plugin settings |
 | Data minimisation and privacy | GDPR | No learner data sent to any AI. The reviewer's identity is covered by the privacy API (export and delete; the set stays released) | `classes/privacy/provider.php` |
 
 ## 7. Instructions for use (summary for deployers)
@@ -83,11 +86,12 @@ The Digital Omnibus on AI (Regulation (EU) 2026/1744) entered into force on 27 J
 - **Human oversight:** preview every activity, edit or remove anything wrong, then release. Regenerating takes the set away from learners again until it is checked.
 - **Stopping:** an administrator can pause AI generation in *Site administration ▸ Plugins ▸ Activity modules ▸ AI Learning Activities ▸ Responsible AI*.
 - **Telling learners:** keep "Tell learners about AI" on. It names the teacher who checked the set.
-- **Logs:** see *Course ▸ Reports ▸ Logs*, filtered by the activity.
+- **Monitoring:** check the *Responsible AI overview* regularly. Low "Fully checked" or near-0% "Changed by teachers" across many sets is a sign to retrain staff.
+- **Logs:** see *Course ▸ Reports ▸ Logs*, filtered by the activity, and keep them for at least six months (Article 26(6)); the overview downloads as CSV for your records.
 
 ## 8. Provider to-do (LMS Labs)
 
-1. Generation service: add provenance to narration audio files (C2PA manifest or audio watermark), and return a request ID with each generation so the plugin can log it.
+1. Generation service: add provenance to narration audio files (C2PA manifest or audio watermark). The audio clips themselves carry no embedded marker yet; the page marker and the "AI voice" notice cover them. The plugin logs the job ID for asynchronous generations; the synchronous route should return a request ID too.
 2. Keep model suppliers' Art 53(1)(b) documentation on file for the models the service uses.
 3. Re-check this analysis before adding any AI marking, adaptive sequencing or learner analytics (Annex III 3(b), from 2 December 2027).
 4. Re-check the Article 50 guidelines and Code of Practice each release.
@@ -99,5 +103,6 @@ The Digital Omnibus on AI (Regulation (EU) 2026/1744) entered into force on 27 J
 - Article 50(2) grace period to 2 December 2026 for systems already on the market: https://www.orrick.com/en/Insights/2026/07/EU-AI-Act-Update-Digital-Omnibus-Finalizes-8-Compliance-Changes
 - European Commission, Code of Practice on Transparency of AI-Generated Content (10 June 2026): https://digital-strategy.ec.europa.eu/en/faqs/code-practice-transparency-ai-generated-content
 - European Commission, Guidelines on the transparency obligations under Article 50 (final, 20 July 2026): https://digital-strategy.ec.europa.eu/policies/guidelines-transparency-ai-generated-content
+- The Commission and the AI Board confirmed the Code of Practice as an adequate voluntary tool to show compliance with Article 50(2) and (4): https://digital-strategy.ec.europa.eu/en/node/14729
 - European Commission, draft guidelines on the classification of high-risk AI systems (19 May 2026): https://digital-strategy.ec.europa.eu/en/library/draft-guidelines-high-risk
 - IPTC Digital Source Type vocabulary: http://cv.iptc.org/newscodes/digitalsourcetype/

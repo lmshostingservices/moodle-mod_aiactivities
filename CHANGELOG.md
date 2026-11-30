@@ -2,30 +2,44 @@
 
 All notable changes to this plugin will be documented in this file.
 
-## [1.13.0] - 2026-11-28
+## [1.13.0] - 2026-11-30
+
+Follows 1.11.3, the release clients have now, and includes 1.12.0 (built but never published). The upgrade adds
+fields to the activity table and turns the new responsible AI settings on. **What you need to do:** nothing to keep
+working. Visit *Site administration ▸ Plugins ▸ Activity modules ▸ AI Learning Activities* to check the Responsible
+AI settings, and tell teachers that new sets now wait for them to check and release.
 
 ### Added: responsible AI (EU AI Act)
 - **Check before release** (on by default). A newly generated or regenerated set stays hidden from learners until a
   teacher ticks that they have checked every question, answer and explanation, and releases it. Who released it, and
   when, is recorded and shown. Sets that were live before this release stay live. AI Course Builder sets follow the
   same rule.
+- **Release guard**: if the teacher has not opened every activity, release asks first ("You have opened 2 of 8
+  activities. Learners will see all of them.") (Article 14(4)(b)).
+- **Responsible AI overview** for administrators: sets awaiting a teacher, sets fully opened before release, how much
+  of the AI's output teachers changed, typical review time, and who released each set and when. Downloads as CSV.
 - **Learner AI notice** (on by default): "Made with AI", naming the teacher who checked the set, with an "About AI here"
-  explanation and an AI-voice note when the set is narrated (Article 50).
+  explanation and an AI-voice note when the set is narrated (Article 50). The settings page shows a live preview.
 - **Machine-readable AI marker** on every learner page: schema.org JSON-LD with the IPTC `trainedAlgorithmicMedia`
   digital source type, plus `data-ai-*` attributes on the player (Article 50(2), ahead of 2 December 2026).
 - **Pause AI generation** switch for administrators. Stops generation and narration site-wide, including AI Course
   Builder; released activities keep working.
 - **"Using AI responsibly"** panel for teachers on the generation form (Article 4).
-- Moodle log events: *Activities generated with AI*, *AI-generated activities released to learners* and *Activity
-  removed from a generated set* (this also closes the audit-trail gap noted in 1.11.0).
+- Moodle log events: *Activities generated with AI* (now with provider, model and request ID), *AI-generated activity
+  edited*, *Activity removed from a generated set* and *AI-generated activities released to learners* (with opened
+  count, review time, edits and removals). This also closes the audit-trail gap noted in 1.11.0.
 - `docs/eu-ai-act.md`: classification, dates, provider and deployer duties, feature matrix and instructions for use.
-- Privacy API covers the teacher recorded as releasing a set (export, and delete without un-releasing the set).
+- Privacy API covers the teacher recorded as releasing a set and their review measures (export, and delete without
+  un-releasing the set).
 
 ### Changed: Moodle Design System
-- The teacher and learner interfaces are rebuilt on the Moodle Design System (`@moodlehq/design-system` 5.5.0) with the
+- The teacher and learner interfaces are rebuilt on the Moodle Design System (`@moodlehq/design-system` 5.6.0) with the
   LMS Labs premium finish: Noto Sans, MDS colour, spacing, radius and shadow tokens, MDS Buttons, Badges, Alerts,
-  Checkbox and Progress bar, a 32 x 18 MDS Switch, Font Awesome icons, and Boost dark mode through the MDS tokens.
-  The indigo palette and glass effects are gone; every activity colour now comes from the MDS ramps.
+  Checkbox, Radio group, Input, Text area, Select, Combobox, Tag and Progress bar, Font Awesome icons throughout (no
+  more inline SVG icons), and Boost dark mode through the MDS tokens. The indigo palette and glass effects are gone.
+- Language and industry are now searchable comboboxes; voice gender is a radio group; scenario mode and narration are
+  checkboxes with their explanation underneath; worker levels are checkboxes; job roles are removable tags.
+- The edit form uses MDS fields, and every field now has an accessible name (labels were not tied to their fields).
 - The activity type picker is now visual cards with an icon and a one-line description for each type.
 - MDS tokens are scoped to the plugin's own containers, so the rest of the site is not restyled. Noto Sans is bundled
   (SIL Open Font License); see `thirdpartylibs.xml`.
@@ -33,9 +47,10 @@ All notable changes to this plugin will be documented in this file.
 ### Fixed
 - AI Course Builder adapter: missing docblocks and licence tag (coding standard), and constants now declare their
   visibility.
+- Tests use PHPUnit attributes for coverage (doc-comment metadata is deprecated in PHPUnit 11).
 
 ### Supported
-- Moodle 4.4 to 5.3. Tested on 4.5, 5.2 and 5.3.
+- Moodle 4.4 to 5.3. Tested on 4.4, 4.5, 5.2 and 5.3.
 
 ## [1.12.0] - 2026-11-26
 

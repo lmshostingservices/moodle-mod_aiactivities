@@ -400,6 +400,7 @@ function aiactivities_get_js_teacher_string_keys(): array {
         'js_err_deletefailed', 'js_err_restorefailed',
         'js_review_released', 'js_review_release_failed',
         'js_cb_clear', 'js_cb_noresults', 'js_cb_remove', 'js_cb_results', 'js_cb_showoptions',
+        'js_review_partial_keep', 'js_review_partial_message', 'js_review_partial_release', 'js_review_partial_title',
     ];
     return array_merge($keys, $extrakeys);
 }
@@ -459,6 +460,7 @@ function aiactivities_get_js_string_map(): array {
         'js_voiceover_unmute',
         'js_review_released', 'js_review_release_failed',
         'js_cb_clear', 'js_cb_noresults', 'js_cb_remove', 'js_cb_results', 'js_cb_showoptions',
+        'js_review_partial_keep', 'js_review_partial_message', 'js_review_partial_release', 'js_review_partial_title',
     ];
 
     return $shared + array_combine($samename, $samename);

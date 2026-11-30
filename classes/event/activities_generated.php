@@ -30,6 +30,9 @@ namespace mod_aiactivities\event;
  * @property-read array $other {
  *      - int activitycount: activities in the new set.
  *      - string engine: lmslabs (LMS Labs service) or ownai (the site's own AI).
+ *      - string provider: lmslabs, moodle (Moodle AI subsystem) or the own-key vendor (anthropic, openai, gemini).
+ *      - string model: the model the site chose for its own key, if any; LMS Labs chooses its own.
+ *      - string requestid: the generation job ID, if there was one.
  *      - string language: generation language code.
  *      - int narrated: 1 when narration was generated.
  *      - int requiresreview: 1 when the set waits for a teacher before learners see it.
@@ -64,7 +67,11 @@ class activities_generated extends \core\event\base {
     public function get_description() {
         $count = (int)($this->other['activitycount'] ?? 0);
         $engine = s($this->other['engine'] ?? '');
-        return "The user with id '$this->userid' generated $count activities with AI (engine: $engine) in the " .
+        $provider = s($this->other['provider'] ?? $engine);
+        $model = s($this->other['model'] ?? '');
+        $request = s($this->other['requestid'] ?? '');
+        return "The user with id '$this->userid' generated $count activities with AI (engine: $engine, provider: $provider" .
+            ($model !== '' ? ", model: $model" : '') . ($request !== '' ? ", request: $request" : '') . ") in the " .
             "AI Learning Activities instance with course module id '$this->contextinstanceid'.";
     }
 

@@ -28,13 +28,13 @@ use mod_aiactivities\local\responsible_ai;
 
 /**
  * Tests for the review gate, the pause switch, the learner notice and its marker, the log events and the privacy API.
- *
- * @covers \mod_aiactivities\local\responsible_ai
- * @covers \mod_aiactivities\event\activities_generated
- * @covers \mod_aiactivities\event\activities_released
- * @covers \mod_aiactivities\event\activity_removed
- * @covers \mod_aiactivities\privacy\provider
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\local\responsible_ai::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\event\activities_generated::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\event\activities_released::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\event\activity_removed::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\event\activity_edited::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\privacy\provider::class)]
 final class responsible_ai_test extends \advanced_testcase {
     /**
      * Creates a course with a teacher and an instance holding a stored set.
@@ -167,6 +167,90 @@ final class responsible_ai_test extends \advanced_testcase {
     }
 
     /**
+     * Release records how the review went; a new set clears the measures of the old one.
+     *
+     * @return void
+     */
+    public function test_release_records_review_measures(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('requirereview', 1, 'mod_aiactivities');
+
+        [, $instance, $cm, $context, $teacher] = $this->make_instance();
+        $DB->update_record('aiactivities', responsible_ai::apply_new_set((object)['id' => $instance->id], 3));
+        responsible_ai::count_change($instance->id, 'editcount');
+        responsible_ai::count_change($instance->id, 'removecount');
+        responsible_ai::count_change($instance->id, 'removecount');
+        responsible_ai::count_change($instance->id, 'removecount', -1);
+        $instance = $DB->get_record('aiactivities', ['id' => $instance->id]);
+        $this->assertEquals(3, $instance->generatedcount);
+        $this->assertEquals(1, $instance->editcount);
+        $this->assertEquals(1, $instance->removecount, 'An undone removal is not counted.');
+        $this->assertSame(67, responsible_ai::changed_percent($instance));
+
+        $sink = $this->redirectEvents();
+        // Opened count is capped at the set size and review time at a day: the browser cannot inflate them.
+        $instance = responsible_ai::release($instance, $cm, $context, (int)$teacher->id, 5 * DAYSECS, 9);
+        $event = $sink->get_events()[0];
+        $sink->close();
+
+        $stored = $DB->get_record('aiactivities', ['id' => $instance->id]);
+        $this->assertEquals(2, $stored->previewedcount);
+        $this->assertEquals(DAYSECS, $stored->reviewseconds);
+        $this->assertSame(2, $event->other['previewedcount']);
+        $this->assertSame(DAYSECS, $event->other['reviewseconds']);
+        $this->assertSame(3, $event->other['generatedcount']);
+        $this->assertSame(1, $event->other['editcount']);
+        $this->assertSame(1, $event->other['removecount']);
+        $this->assertStringContainsString('after opening 2 of them', $event->get_description());
+
+        $update = responsible_ai::apply_new_set((object)['id' => $instance->id], 4);
+        foreach (['editcount', 'removecount', 'previewedcount', 'reviewseconds'] as $field) {
+            $this->assertSame(0, $update->$field, $field . ' starts again for a new set.');
+        }
+        $this->assertSame(4, $update->generatedcount);
+        $this->assertNull(responsible_ai::changed_percent((object)['generatedcount' => 0]));
+        $this->assertSame(100, responsible_ai::changed_percent((object)['generatedcount' => 2, 'editcount' => 5,
+            'removecount' => 0]), 'Capped at 100%.');
+
+        $this->expectException(\coding_exception::class);
+        responsible_ai::count_change($instance->id, 'reviewedby');
+    }
+
+    /**
+     * Which AI wrote a set is recorded; LMS Labs credits name the service.
+     *
+     * @return void
+     */
+    public function test_ai_source_and_edited_event(): void {
+        $this->resetAfterTest();
+        [, $instance, , $context, $teacher] = $this->make_instance();
+
+        $this->assertSame(['provider' => 'lmslabs', 'model' => ''], responsible_ai::ai_source('lmslabs'));
+        $own = responsible_ai::ai_source('ownai');
+        $this->assertArrayHasKey('provider', $own);
+        $this->assertArrayHasKey('model', $own);
+
+        $this->setUser($teacher);
+        $sink = $this->redirectEvents();
+        responsible_ai::log_generated($instance, $context, 2, 'lmslabs', 'en-AU', false, 'job123');
+        \mod_aiactivities\event\activity_edited::create([
+            'objectid' => $instance->id,
+            'context' => $context,
+            'other' => ['position' => 2, 'type' => 'truefalseswipe'],
+        ])->trigger();
+        [$generated, $edited] = $sink->get_events();
+        $sink->close();
+
+        $this->assertSame('lmslabs', $generated->other['provider']);
+        $this->assertSame('job123', $generated->other['requestid']);
+        $this->assertStringContainsString('request: job123', $generated->get_description());
+        $this->assertInstanceOf(\mod_aiactivities\event\activity_edited::class, $edited);
+        $this->assertSame('u', $edited->crud);
+        $this->assertStringContainsString('edited AI-generated activity 2', $edited->get_description());
+    }
+
+    /**
      * The generation event carries what is needed to reconstruct how a set was made.
      *
      * @return void
@@ -193,7 +277,7 @@ final class responsible_ai_test extends \advanced_testcase {
         $this->assertSame('fr-FR', $generated->other['language']);
         $this->assertSame(1, $generated->other['narrated']);
         $this->assertSame('c', $generated->crud);
-        $this->assertStringContainsString('(engine: ownai)', $generated->get_description());
+        $this->assertStringContainsString('(engine: ownai, provider: ownai)', $generated->get_description());
         $this->assertInstanceOf(\mod_aiactivities\event\activity_removed::class, $removed);
         $this->assertStringContainsString('removed activity 3, leaving 7', $removed->get_description());
         $this->assertNotEmpty(\mod_aiactivities\event\activities_generated::get_name());
@@ -295,8 +379,18 @@ final class responsible_ai_test extends \advanced_testcase {
     public function test_strings_exist(): void {
         $keys = ['responsibleai_heading', 'requirereview', 'learnernotice', 'aipaused', 'ainotice_reviewed',
             'ainotice_generic', 'ainotice_voice', 'awaiting_review_learner', 'error_ai_paused', 'review_ack',
-            'literacy_title', 'event_activities_generated', 'event_activities_released', 'event_activity_removed'];
+            'literacy_title', 'event_activities_generated', 'event_activities_released', 'event_activity_removed',
+            'event_activity_edited', 'responsibleai_report', 'learnernotice_preview', 'learnernotice_preview_on',
+            'learnernotice_preview_off'];
         foreach ($keys as $key) {
+            $this->assertTrue(get_string_manager()->string_exists($key, 'mod_aiactivities'), $key);
+        }
+        // Every string the JavaScript asks for exists.
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/aiactivities/lib.php');
+        $map = aiactivities_get_js_string_map();
+        foreach (array_merge(array_values($map), aiactivities_get_js_teacher_string_keys()) as $key) {
+            $key = $map[$key] ?? $key;
             $this->assertTrue(get_string_manager()->string_exists($key, 'mod_aiactivities'), $key);
         }
         foreach (\mod_aiactivities\local\activity_types::all() as $type) {

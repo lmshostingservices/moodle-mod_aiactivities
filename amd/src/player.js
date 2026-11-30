@@ -42,6 +42,8 @@ define(['core/notification', 'mod_aiactivities/combobox'], function(Notification
     var selectedAlaJobLevels = []; // Multi-select job levels (pill buttons)
     var selectedAlaJobRoles = []; // Multi-select job roles (chips input)
     var progressErrorShown = false; // Only surface a save-progress failure once per page load.
+    var reviewSeen = []; // Activities the teacher opened (previewed or edited) while the set waits for review.
+    var reviewStartedAt = 0; // When the review panel was shown, for the review time sent on release.
 
     // ========== LANGUAGE STRINGS ==========
 
@@ -3735,6 +3737,7 @@ define(['core/notification', 'mod_aiactivities/combobox'], function(Notification
      * @return {void}
      */
     function openTeacherEdit(index) {
+        markReviewed(activities[index]);
         var activity = activities[index];
         if (!activity) {
             return;
@@ -3955,6 +3958,7 @@ define(['core/notification', 'mod_aiactivities/combobox'], function(Notification
         }, function(result) {
             if (result.ok) {
                 activities[index] = activity;
+                markReviewed(activity);
                 closeTeacherEdit();
                 refreshActivityList();
             } else {
@@ -4291,6 +4295,7 @@ define(['core/notification', 'mod_aiactivities/combobox'], function(Notification
         // The undo bar lives in the section about to be hidden, so take the
         // offer away rather than letting it expire where nobody can see it.
         clearUndoDelete();
+        markReviewed(activities[index]);
         isPreviewMode = true;
         currentIndex = index;
         progress = {};
@@ -4794,6 +4799,7 @@ define(['core/notification', 'mod_aiactivities/combobox'], function(Notification
                                 // The generate_async case starts the job and returns immediately
                                 // without saving  -  so the save must happen here after polling.
                                 var saveParams = {
+                                    jobid: jobId,
                                     activitiesjson: JSON.stringify(result.activities),
                                     content: content,
                                     language: language,
@@ -5192,36 +5198,93 @@ define(['core/notification', 'mod_aiactivities/combobox'], function(Notification
         ack.addEventListener('change', function() {
             releaseBtn.disabled = !ack.checked;
         });
+        reviewStartedAt = Date.now();
         releaseBtn.addEventListener('click', function() {
             if (!ack.checked || releaseBtn.disabled) {
                 return;
             }
-            releaseBtn.disabled = true;
-            ack.disabled = true;
-            ajaxCall('releaseset', {acknowledged: 1}, function(result) {
-                if (result && result.ok) {
-                    var awaiting = document.getElementById('ala-review-awaiting');
-                    var released = document.getElementById('ala-review-released');
-                    var releasedText = document.getElementById('ala-review-released-text');
-                    if (releasedText) {
-                        releasedText.textContent = result.reviewnotice ||
-                            str('js_review_released', 'Released to learners.');
+            var total = activities.length;
+            var seen = reviewedCount();
+            if (seen < total) {
+                // Automation-bias guard (EU AI Act, Article 14(4)(b)): say how much was actually opened.
+                Notification.confirm(
+                    str('js_review_partial_title', 'Release without opening every activity?'),
+                    str('js_review_partial_message',
+                        'You have opened {$a->seen} of {$a->total} activities. Learners will see all of them.')
+                        .replace('{$a->seen}', String(seen)).replace('{$a->total}', String(total)),
+                    str('js_review_partial_release', 'Release anyway'),
+                    str('js_review_partial_keep', 'Keep checking'),
+                    function() {
+                        releaseSet(ack, releaseBtn);
                     }
-                    if (awaiting) {
-                        awaiting.hidden = true;
-                    }
-                    if (released) {
-                        released.hidden = false;
-                        released.setAttribute('tabindex', '-1');
-                        released.focus();
-                    }
-                    return;
+                );
+                return;
+            }
+            releaseSet(ack, releaseBtn);
+        });
+    }
+
+    /**
+     * Record that the teacher opened an activity of the set waiting for review.
+     *
+     * @param {Object} activity The activity.
+     * @return {void}
+     */
+    function markReviewed(activity) {
+        if (activity && reviewSeen.indexOf(activity) === -1) {
+            reviewSeen.push(activity);
+        }
+    }
+
+    /**
+     * How many activities in the current set the teacher has opened.
+     *
+     * @return {Number} The count.
+     */
+    function reviewedCount() {
+        return activities.filter(function(activity) {
+            return reviewSeen.indexOf(activity) > -1;
+        }).length;
+    }
+
+    /**
+     * Send the release, with how the review went, and show the result.
+     *
+     * @param {HTMLInputElement} ack The acknowledgement checkbox.
+     * @param {HTMLButtonElement} releaseBtn The release button.
+     * @return {void}
+     */
+    function releaseSet(ack, releaseBtn) {
+        releaseBtn.disabled = true;
+        ack.disabled = true;
+        var params = {
+            acknowledged: 1,
+            previewed: reviewedCount(),
+            reviewseconds: reviewStartedAt ? Math.round((Date.now() - reviewStartedAt) / 1000) : 0
+        };
+        ajaxCall('releaseset', params, function(result) {
+            if (result && result.ok) {
+                var awaiting = document.getElementById('ala-review-awaiting');
+                var released = document.getElementById('ala-review-released');
+                var releasedText = document.getElementById('ala-review-released-text');
+                if (releasedText) {
+                    releasedText.textContent = result.reviewnotice ||
+                        str('js_review_released', 'Released to learners.');
                 }
-                releaseBtn.disabled = false;
-                ack.disabled = false;
-                notifyError((result && result.error) ||
-                    str('js_review_release_failed', 'The activities could not be released.'));
-            });
+                if (awaiting) {
+                    awaiting.hidden = true;
+                }
+                if (released) {
+                    released.hidden = false;
+                    released.setAttribute('tabindex', '-1');
+                    released.focus();
+                }
+                return;
+            }
+            releaseBtn.disabled = false;
+            ack.disabled = false;
+            notifyError((result && result.error) ||
+                str('js_review_release_failed', 'The activities could not be released.'));
         });
     }
 

@@ -3309,6 +3309,9 @@
   --mds-bg-interactive-primary-hover: var(--mds-color-blue-600);
   --mds-bg-interactive-primary-active: var(--mds-color-blue-700);
   --lx-page: #f7f8fa;
+  /* Field, checkbox and radio edges keep 3:1 against the surface (WCAG 2.2, 1.4.11 non-text contrast). */
+  --lx-control-border: #878d96;
+  --lx-control-border-hover: #6a737b;
   --lx-ring: 0 0 0 3px rgba(15, 108, 191, 0.22);
   --lx-ring-danger: 0 0 0 3px rgba(202, 49, 32, 0.2);
   --lx-shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.06);
@@ -3332,6 +3335,8 @@
 /* 2. Dark mode (MDS has no dark tokens yet: remap semantics) */
 [data-bs-theme='dark'] .ala-container, body.dark .ala-container {
   --lx-page: #0e1115;
+  --lx-control-border: #6b747d;
+  --lx-control-border-hover: #8a929b;
   --mds-bg-surface-default: #161a1f;
   --mds-bg-surface-subtle: #1c2127;
   --mds-bg-surface-strong: #252b32;
@@ -3434,13 +3439,13 @@
 .ala-container .mds-textarea .mds-textarea-field {
   border-radius: var(--lx-radius-control);
   background-color: var(--mds-bg-surface-default);
-  border-color: var(--mds-border-interactive-secondary-default);
+  border-color: var(--lx-control-border);
   box-shadow: var(--lx-shadow-xs);
   transition: border-color var(--lx-fast) var(--lx-ease), box-shadow var(--lx-fast) var(--lx-ease), background-color var(--lx-fast) var(--lx-ease);
 }
 .ala-container .mds-input .mds-input-field-wrapper:hover,
 .ala-container .mds-select .mds-select-field:hover:not(:disabled):not(:focus),
-.ala-container .mds-textarea .mds-textarea-field:hover:not(:disabled):not(:focus) { border-color: var(--mds-border-interactive-secondary-hover); }
+.ala-container .mds-textarea .mds-textarea-field:hover:not(:disabled):not(:focus) { border-color: var(--lx-control-border-hover); }
 .ala-container .mds-input .mds-input-field-wrapper:focus-within,
 .ala-container .mds-select .mds-select-field:focus,
 .ala-container .mds-textarea .mds-textarea-field:focus { outline: none; border-color: var(--mds-border-interactive-primary-default); box-shadow: var(--lx-ring); }
@@ -3458,7 +3463,7 @@
 
 /* 7. Checkbox, radio, switch, choicebox */
 .ala-container :is(.mds-checkbox .mds-checkbox-input, .mds-radio .mds-radio-input) {
-  border-color: var(--mds-border-interactive-secondary-default);
+  border-color: var(--lx-control-border);
   box-shadow: var(--lx-shadow-xs);
   transition: background-color var(--lx-fast) var(--lx-ease), border-color var(--lx-fast) var(--lx-ease), box-shadow var(--lx-fast) var(--lx-ease);
 }
@@ -3480,7 +3485,7 @@
   padding: var(--mds-spacing-sm) var(--mds-spacing-md);
   transition: border-color var(--lx-fast) var(--lx-ease), box-shadow var(--lx-fast) var(--lx-ease), background-color var(--lx-fast) var(--lx-ease);
 }
-.ala-container .mds-choicebox-input:not(:disabled):not(:checked) + .mds-choicebox:hover { border-color: var(--mds-border-interactive-secondary-hover); box-shadow: var(--lx-shadow-sm); }
+.ala-container .mds-choicebox-input:not(:disabled):not(:checked) + .mds-choicebox:hover { border-color: var(--lx-control-border-hover); box-shadow: var(--lx-shadow-sm); }
 .ala-container .mds-choicebox-input:checked + .mds-choicebox { background-color: var(--mds-bg-interactive-primary-default-light); border-color: var(--mds-bg-interactive-primary-default); box-shadow: 0 0 0 1px var(--mds-bg-interactive-primary-default); }
 .ala-container .mds-choicebox-input:focus-visible + .mds-choicebox { box-shadow: var(--lx-ring); }
 
@@ -4117,15 +4122,23 @@
     padding-left: 0;
     min-height: 0;
 }
+/* 3:1 edges for unchecked checkboxes and radios (WCAG 2.2, 1.4.11); MDS's grey-400 edge is about 1.5:1. */
+.ala-container .mds-checkbox[class] .mds-checkbox-input[class]:not(:checked):not(:indeterminate):not(:disabled):not(.is-invalid),
+.ala-container .mds-radio[class] .mds-radio-input[class]:not(:checked):not(:disabled):not(.is-invalid) {
+    border-color: var(--lx-control-border);
+}
 
-/* Bootstrap 5.3 dark mode inverts .btn-close with a filter; MDS close buttons draw with currentColor. */
+/* Bootstrap 5.3 dark mode inverts .btn-close with a filter; MDS close buttons draw with currentColor.
+   Moodle 4.x (Bootstrap 4) has no .btn-close, so the browser's button border is removed too. */
 .ala-container .mds-close-button.btn-close {
     filter: none;
+    border: 0;
 }
 
 /* Learner notice preview on the plugin settings page. */
 .ala-container.ala-settings-preview {
     max-width: 760px;
+    margin-left: 0;
     margin: var(--mds-spacing-xs) 0 var(--mds-spacing-md);
     padding: 0;
     background: transparent;
@@ -4203,6 +4216,110 @@
     align-items: center;
     gap: var(--mds-spacing-xs);
     flex-wrap: wrap;
+}
+
+/* ==================== RESPONSIBLE AI OVERVIEW (admin) ==================== */
+/* Stat tiles and the table are LMS Labs patterns built from MDS tokens (MDS has no stat tile or table yet). */
+.ala-container.ala-rai {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+}
+.ala-rai-intro {
+    max-width: 760px;
+    color: var(--mds-text-subtle);
+    margin-bottom: var(--mds-spacing-lg);
+}
+.ala-rai-alert {
+    margin-bottom: var(--mds-spacing-md);
+}
+.ala-rai-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: var(--mds-spacing-md);
+    margin-bottom: var(--mds-spacing-lg);
+}
+.ala-container .ala-rai-stat {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mds-spacing-xxs);
+    padding: var(--mds-spacing-md) var(--mds-spacing-lg);
+}
+.ala-rai-stat-label {
+    font-size: var(--mds-font-size-paragraph-small);
+    font-weight: var(--mds-font-weight-medium);
+    color: var(--mds-text-subtle);
+}
+.ala-container .ala-rai-stat-value {
+    color: var(--mds-text-emphasis);
+    font-size: var(--mds-font-size-headings-4);
+}
+.ala-rai-stat-hint {
+    font-size: var(--mds-font-size-paragraph-small);
+    line-height: var(--mds-line-height-paragraph-small);
+    color: var(--mds-text-subtle);
+}
+.ala-rai-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--mds-spacing-md);
+    flex-wrap: wrap;
+    margin-bottom: var(--mds-spacing-md);
+}
+.ala-container .ala-rai-tablewrap {
+    padding: 0;
+    overflow-x: auto;
+}
+.ala-rai-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--mds-font-size-paragraph-small);
+    line-height: var(--mds-line-height-paragraph-small);
+}
+.ala-rai-table th,
+.ala-rai-table td {
+    padding: var(--mds-spacing-sm) var(--mds-spacing-md);
+    border-bottom: var(--mds-stroke-weight-sm) solid var(--mds-border-subtle);
+    text-align: left;
+    vertical-align: top;
+    color: var(--mds-text-default);
+}
+.ala-rai-table thead th {
+    background: var(--mds-bg-surface-subtle);
+    font-weight: var(--mds-font-weight-semibold);
+    color: var(--mds-text-subtle);
+    white-space: nowrap;
+}
+.ala-rai-table tbody th {
+    font-weight: var(--mds-font-weight-medium);
+    min-width: 220px;
+}
+.ala-rai-table tbody th a {
+    display: inline;
+}
+.ala-rai-table tbody tr:last-child > * {
+    border-bottom: 0;
+}
+.ala-rai-table tbody tr:hover > * {
+    background: var(--mds-bg-surface-subtle);
+}
+.ala-rai-table .ala-rai-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.ala-rai-course {
+    display: block;
+    color: var(--mds-text-subtle);
+    font-weight: var(--mds-font-weight-regular);
+}
+.ala-container .ala-rai-empty {
+    display: flex;
+    align-items: center;
+    gap: var(--mds-spacing-md);
+}
+.ala-rai-empty p {
+    margin: 0;
 }
 
 /* ==================== COST SUMMARY ==================== */

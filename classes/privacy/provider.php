@@ -62,6 +62,8 @@ class provider implements
         $collection->add_database_table('aiactivities', [
             'reviewedby' => 'privacy:metadata:aiactivities:reviewedby',
             'timereviewed' => 'privacy:metadata:aiactivities:timereviewed',
+            'previewedcount' => 'privacy:metadata:aiactivities:previewedcount',
+            'reviewseconds' => 'privacy:metadata:aiactivities:reviewseconds',
         ], 'privacy:metadata:aiactivities');
 
         // Teachers send learning content to the configured generation service so
@@ -181,6 +183,8 @@ class provider implements
                     (object)[
                         'reviewedby' => get_string('privacy_you', 'mod_aiactivities'),
                         'timereviewed' => $reviewed->timereviewed ? transform::datetime($reviewed->timereviewed) : null,
+                        'previewedcount' => (int)($reviewed->previewedcount ?? 0),
+                        'reviewseconds' => (int)($reviewed->reviewseconds ?? 0),
                     ]
                 );
             }

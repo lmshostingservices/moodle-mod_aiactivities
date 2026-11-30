@@ -193,7 +193,7 @@ class generator {
         $update->activitytypes = \mod_aiactivities\local\activity_types::ALL;
         $update->timemodified = time();
         // Same responsible AI rule as the teacher flow: a new set waits for a teacher when the site asks for that.
-        \mod_aiactivities\local\responsible_ai::apply_new_set($update);
+        \mod_aiactivities\local\responsible_ai::apply_new_set($update, count($activities));
         $DB->update_record('aiactivities', $update);
         $instance = $DB->get_record('aiactivities', ['id' => $instance->id], '*', MUST_EXIST);
         \mod_aiactivities\local\responsible_ai::log_generated(

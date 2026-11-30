@@ -84,14 +84,20 @@ class responsible_ai {
      * The review fields to write alongside a newly generated set.
      *
      * @param int|null $now Time of generation, for tests.
+     * @param int $generated Activities the AI produced.
      * @return array Field => value.
      */
-    public static function fields_for_new_set(?int $now = null): array {
+    public static function fields_for_new_set(?int $now = null, int $generated = 0): array {
         return [
             'reviewstatus' => self::requires_review() ? self::STATUS_AWAITING_REVIEW : self::STATUS_RELEASED,
             'reviewedby' => 0,
             'timereviewed' => 0,
             'timegenerated' => $now ?? time(),
+            'generatedcount' => $generated,
+            'editcount' => 0,
+            'removecount' => 0,
+            'previewedcount' => 0,
+            'reviewseconds' => 0,
         ];
     }
 
@@ -99,10 +105,11 @@ class responsible_ai {
      * Applies the review fields for a newly generated set to an update record.
      *
      * @param \stdClass $update The record about to be written to the aiactivities table.
+     * @param int $generated Activities the AI produced.
      * @return \stdClass The same record.
      */
-    public static function apply_new_set(\stdClass $update): \stdClass {
-        foreach (self::fields_for_new_set() as $field => $value) {
+    public static function apply_new_set(\stdClass $update, int $generated = 0): \stdClass {
+        foreach (self::fields_for_new_set(null, $generated) as $field => $value) {
             $update->$field = $value;
         }
         return $update;
@@ -115,23 +122,42 @@ class responsible_ai {
      * @param \stdClass $cm The course module.
      * @param \context_module $context The module context.
      * @param int $userid The teacher releasing it.
+     * @param int $reviewseconds Seconds the teacher spent on the review, as measured in the browser.
+     * @param int $previewed Activities the teacher opened (previewed or edited) before releasing.
      * @return \stdClass The updated record.
      */
-    public static function release(\stdClass $instance, \stdClass $cm, \context_module $context, int $userid): \stdClass {
+    public static function release(
+        \stdClass $instance,
+        \stdClass $cm,
+        \context_module $context,
+        int $userid,
+        int $reviewseconds = 0,
+        int $previewed = 0
+    ): \stdClass {
         global $DB;
 
+        $count = self::count_activities($instance);
         $update = (object)[
             'id' => $instance->id,
             'reviewstatus' => self::STATUS_RELEASED,
             'reviewedby' => $userid,
             'timereviewed' => time(),
+            'previewedcount' => max(0, min($previewed, $count)),
+            'reviewseconds' => max(0, min($reviewseconds, DAYSECS)),
         ];
         $DB->update_record('aiactivities', $update);
 
         $event = \mod_aiactivities\event\activities_released::create([
             'objectid' => $instance->id,
             'context' => $context,
-            'other' => ['activitycount' => self::count_activities($instance)],
+            'other' => [
+                'activitycount' => $count,
+                'previewedcount' => $update->previewedcount,
+                'reviewseconds' => $update->reviewseconds,
+                'generatedcount' => (int)($instance->generatedcount ?? 0),
+                'editcount' => (int)($instance->editcount ?? 0),
+                'removecount' => (int)($instance->removecount ?? 0),
+            ],
         ]);
         $event->add_record_snapshot('course_modules', $cm);
         $event->trigger();
@@ -151,6 +177,7 @@ class responsible_ai {
      * @param string $engine 'lmslabs' or 'ownai' (Bring your own AI).
      * @param string $language Generation language code.
      * @param bool $narrated Whether narration was generated.
+     * @param string $requestid The generation job or request ID, if the service gave one.
      * @return void
      */
     public static function log_generated(
@@ -159,20 +186,84 @@ class responsible_ai {
         int $activitycount,
         string $engine,
         string $language,
-        bool $narrated
+        bool $narrated,
+        string $requestid = ''
     ): void {
+        $source = self::ai_source($engine);
         $event = \mod_aiactivities\event\activities_generated::create([
             'objectid' => $instance->id,
             'context' => $context,
             'other' => [
                 'activitycount' => $activitycount,
                 'engine' => $engine,
+                'provider' => $source['provider'],
+                'model' => $source['model'],
+                'requestid' => $requestid,
                 'language' => $language,
                 'narrated' => $narrated ? 1 : 0,
                 'requiresreview' => self::requires_review() ? 1 : 0,
             ],
         ]);
         $event->trigger();
+    }
+
+    /**
+     * Which AI wrote a set: the provider, and the model where the site chose it.
+     *
+     * Sets written by LMS Labs credits name the service; the service chooses its model. Sets written on the site's
+     * own AI (Bring your own AI, in LMS Labs Central Config) name the vendor and model from that configuration,
+     * or Moodle's AI subsystem, whose provider the site administrator configures in Moodle.
+     *
+     * @param string $engine 'lmslabs' or 'ownai'.
+     * @return array provider and model (model may be empty).
+     */
+    public static function ai_source(string $engine): array {
+        if ($engine !== 'ownai' || !class_exists('\\local_aiconfig\\byok\\router')) {
+            return ['provider' => 'lmslabs', 'model' => ''];
+        }
+        $router = '\\local_aiconfig\\byok\\router';
+        $source = $router::source('mod_aiactivities', $router::TEXT);
+        if ($source === $router::MOODLE) {
+            return ['provider' => 'moodle', 'model' => ''];
+        }
+        $vendor = (string)$router::vendor($router::TEXT);
+        $model = ($vendor !== '' && class_exists('\\local_aiconfig\\byok\\ai'))
+            ? \local_aiconfig\byok\ai::model($vendor, 'text') : '';
+        return ['provider' => $vendor !== '' ? $vendor : 'ownai', 'model' => $model];
+    }
+
+    /**
+     * Counts a teacher's change to the current set: an edit, a removal, or an undone removal.
+     *
+     * @param int $instanceid The aiactivities id.
+     * @param string $field editcount or removecount.
+     * @param int $delta +1, or -1 when a removal is undone.
+     * @return void
+     */
+    public static function count_change(int $instanceid, string $field, int $delta = 1): void {
+        global $DB;
+        if (!in_array($field, ['editcount', 'removecount'], true)) {
+            throw new \coding_exception('Unknown counter: ' . $field);
+        }
+        $current = (int)$DB->get_field('aiactivities', $field, ['id' => $instanceid]);
+        $DB->set_field('aiactivities', $field, max(0, $current + $delta), ['id' => $instanceid]);
+    }
+
+    /**
+     * Share of the AI's activities a teacher changed (edited or removed), as a whole percentage.
+     *
+     * Near 0% across many sets can mean sets are released without real checking (automation bias).
+     *
+     * @param \stdClass $instance The aiactivities record.
+     * @return int|null Percentage, or null when nothing was generated.
+     */
+    public static function changed_percent(\stdClass $instance): ?int {
+        $generated = (int)($instance->generatedcount ?? 0);
+        if ($generated <= 0) {
+            return null;
+        }
+        $changed = (int)($instance->editcount ?? 0) + (int)($instance->removecount ?? 0);
+        return (int)round(min(1, $changed / $generated) * 100);
     }
 
     /**
@@ -241,11 +332,16 @@ class responsible_ai {
             'name' => $name,
             'date' => userdate(time(), get_string('strftimedate', 'langconfig')),
         ]);
-        $notice = \html_writer::span(\html_writer::tag('i', '', ['class' => 'fa-solid fa-wand-magic-sparkles']),
-                'ala-ai-notice-icon', ['aria-hidden' => 'true']) .
+        $notice = \html_writer::span(
+            \html_writer::tag('i', '', ['class' => 'fa-solid fa-wand-magic-sparkles']),
+            'ala-ai-notice-icon',
+            ['aria-hidden' => 'true']
+        ) .
             \html_writer::span(
-                \html_writer::span(get_string('ainotice_badge', 'mod_aiactivities'),
-                    'mds-badge badge mds-badge--subtle mds-badge--info ala-ai-notice-badge') . ' ' .
+                \html_writer::span(
+                    get_string('ainotice_badge', 'mod_aiactivities'),
+                    'mds-badge badge mds-badge--subtle mds-badge--info ala-ai-notice-badge'
+                ) . ' ' .
                 \html_writer::span(s($message)) . ' ' .
                 \html_writer::span(get_string('ainotice_voice', 'mod_aiactivities'), 'ala-ai-notice-voice'),
                 'ala-ai-notice-text'
