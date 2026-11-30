@@ -26,6 +26,12 @@ namespace mod_aiactivities;
 
 use mod_aiactivities\local\responsible_ai;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\local\responsible_ai::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\event\activities_generated::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\event\activities_released::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\event\activity_removed::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\event\activity_edited::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\privacy\provider::class)]
 /**
  * Tests for the review gate, the pause switch, the learner notice and its marker, the log events and the privacy API.
  *
@@ -36,12 +42,6 @@ use mod_aiactivities\local\responsible_ai;
  * @covers \mod_aiactivities\event\activity_edited
  * @covers \mod_aiactivities\privacy\provider
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\local\responsible_ai::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\event\activities_generated::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\event\activities_released::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\event\activity_removed::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\event\activity_edited::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\privacy\provider::class)]
 final class responsible_ai_test extends \advanced_testcase {
     /**
      * Creates a course with a teacher and an instance holding a stored set.
