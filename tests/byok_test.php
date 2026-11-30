@@ -28,6 +28,9 @@ use mod_aiactivities\local\byok\engine;
  * @package    mod_aiactivities
  * @copyright  2026 LMS Hosting Services
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \mod_aiactivities\byok
+ * @covers     \mod_aiactivities\local\byok\engine
+ * @covers     \mod_aiactivities\task\byok_generate
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(byok::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(engine::class)]

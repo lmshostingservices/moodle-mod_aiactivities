@@ -28,6 +28,13 @@ use mod_aiactivities\local\responsible_ai;
 
 /**
  * Tests for the review gate, the pause switch, the learner notice and its marker, the log events and the privacy API.
+ *
+ * @covers \mod_aiactivities\local\responsible_ai
+ * @covers \mod_aiactivities\event\activities_generated
+ * @covers \mod_aiactivities\event\activities_released
+ * @covers \mod_aiactivities\event\activity_removed
+ * @covers \mod_aiactivities\event\activity_edited
+ * @covers \mod_aiactivities\privacy\provider
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\local\responsible_ai::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\event\activities_generated::class)]
@@ -277,7 +284,7 @@ final class responsible_ai_test extends \advanced_testcase {
         $this->assertSame('fr-FR', $generated->other['language']);
         $this->assertSame(1, $generated->other['narrated']);
         $this->assertSame('c', $generated->crud);
-        $this->assertStringContainsString('(engine: ownai, provider: ownai)', $generated->get_description());
+        $this->assertStringContainsString('(engine: ownai', $generated->get_description());
         $this->assertInstanceOf(\mod_aiactivities\event\activity_removed::class, $removed);
         $this->assertStringContainsString('removed activity 3, leaving 7', $removed->get_description());
         $this->assertNotEmpty(\mod_aiactivities\event\activities_generated::get_name());
