@@ -18,6 +18,9 @@ namespace mod_aiactivities;
 
 use mod_aiactivities\local\byok\engine;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(byok::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(engine::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(task\byok_generate::class)]
 /**
  * Tests for writing and narrating revision activities on the site's own AI.
  *
@@ -32,9 +35,6 @@ use mod_aiactivities\local\byok\engine;
  * @covers     \mod_aiactivities\local\byok\engine
  * @covers     \mod_aiactivities\task\byok_generate
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(byok::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(engine::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(task\byok_generate::class)]
 final class byok_test extends \advanced_testcase {
     /** @var string Learning content, as teachers paste it. */
     private const CONTENT = 'Forklift operators must complete a pre-start check before every shift: brakes, horn, lights '

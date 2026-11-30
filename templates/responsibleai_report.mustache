@@ -1,0 +1,120 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_aiactivities/responsibleai_report
+
+    Responsible AI overview for site administrators: stat tiles, then one row per generated set.
+    Uses MDS Alert, Badge and Button markup; the stat tiles and the table are LMS Labs patterns built from MDS tokens.
+
+    Context variables required for this template:
+    * paused - bool, AI generation is paused on the site
+    * requirereview - bool, new sets wait for a teacher
+    * settingsurl - string, plugin settings page
+    * downloadurl - string, CSV download
+    * stats - array of label, value, hint
+    * hasrows - bool
+    * rows - array of course, name, url, released, generated, generatedcount, editcount, removecount, changed,
+      opened, reviewtime, reviewer, reviewed
+
+    Example context (json):
+    {
+        "paused": false,
+        "requirereview": true,
+        "settingsurl": "#",
+        "downloadurl": "#",
+        "stats": [{"label": "Sets generated", "value": 12, "hint": "Activities with a generated set"}],
+        "hasrows": true,
+        "rows": [{"course": "WHS Induction", "name": "Hazard practice", "url": "#", "released": true,
+            "generated": "28/11/26, 10:02", "generatedcount": 8, "editcount": 2, "removecount": 1, "changed": "38%",
+            "opened": "7 of 7", "reviewtime": "6 mins 12 secs", "reviewer": "Maya Chen", "reviewed": "28/11/26, 10:09"}]
+    }
+}}
+<div class="ala-container mds-premium ala-rai">
+    <p class="ala-rai-intro">{{#str}}responsibleai_report_intro, mod_aiactivities{{/str}}</p>
+
+    {{#paused}}
+    <div class="mds-alert alert mds-alert--warning alert-warning mds-alert--no-title ala-rai-alert" role="status">
+        <span class="mds-alert-icon-wrap" aria-hidden="true"><span class="mds-alert-icon"></span></span>
+        <div class="mds-alert-content"><div class="mds-alert-text"><p class="mds-alert-message">{{#str}}responsibleai_paused, mod_aiactivities{{/str}}</p></div></div>
+    </div>
+    {{/paused}}
+    {{^requirereview}}
+    <div class="mds-alert alert mds-alert--info alert-info mds-alert--no-title ala-rai-alert" role="status">
+        <span class="mds-alert-icon-wrap" aria-hidden="true"><span class="mds-alert-icon"></span></span>
+        <div class="mds-alert-content"><div class="mds-alert-text"><p class="mds-alert-message">{{#str}}responsibleai_noreview, mod_aiactivities{{/str}}</p></div></div>
+    </div>
+    {{/requirereview}}
+
+    <div class="ala-rai-stats">
+        {{#stats}}
+        <div class="ala-rai-stat lx-card">
+            <span class="ala-rai-stat-label">{{label}}</span>
+            <span class="lx-stat ala-rai-stat-value">{{value}}</span>
+            <span class="ala-rai-stat-hint">{{hint}}</span>
+        </div>
+        {{/stats}}
+    </div>
+
+    <div class="ala-rai-actions">
+        <a class="mds-btn btn btn-secondary mds-btn--size-md" href="{{downloadurl}}"><i class="fa-solid fa-download" aria-hidden="true"></i>{{#str}}responsibleai_download, mod_aiactivities{{/str}}</a>
+        <a class="mds-link mds-link--primary ala-rai-settings" href="{{settingsurl}}">{{#str}}responsibleai_settings, mod_aiactivities{{/str}}</a>
+    </div>
+
+    {{#hasrows}}
+    <div class="ala-rai-tablewrap lx-card">
+        <table class="ala-rai-table">
+            <caption class="visually-hidden">{{#str}}responsibleai_report, mod_aiactivities{{/str}}</caption>
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}}responsibleai_col_activity, mod_aiactivities{{/str}}</th>
+                    <th scope="col">{{#str}}status{{/str}}</th>
+                    <th scope="col">{{#str}}responsibleai_col_generated, mod_aiactivities{{/str}}</th>
+                    <th scope="col" class="ala-rai-num">{{#str}}responsibleai_col_generatedcount, mod_aiactivities{{/str}}</th>
+                    <th scope="col" class="ala-rai-num">{{#str}}responsibleai_col_edits, mod_aiactivities{{/str}}</th>
+                    <th scope="col" class="ala-rai-num">{{#str}}responsibleai_col_removed, mod_aiactivities{{/str}}</th>
+                    <th scope="col" class="ala-rai-num">{{#str}}responsibleai_col_changed, mod_aiactivities{{/str}}</th>
+                    <th scope="col">{{#str}}responsibleai_col_opened, mod_aiactivities{{/str}}</th>
+                    <th scope="col">{{#str}}responsibleai_col_reviewtime, mod_aiactivities{{/str}}</th>
+                    <th scope="col">{{#str}}responsibleai_col_reviewer, mod_aiactivities{{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#rows}}
+                <tr>
+                    <th scope="row"><a class="mds-link mds-link--primary" href="{{url}}">{{name}}</a><span class="ala-rai-course">{{course}}</span></th>
+                    <td>{{#released}}<span class="mds-badge badge mds-badge--success mds-badge--subtle">{{#str}}responsibleai_status_released, mod_aiactivities{{/str}}</span>{{/released}}{{^released}}<span class="mds-badge badge mds-badge--warning mds-badge--subtle">{{#str}}responsibleai_status_awaiting, mod_aiactivities{{/str}}</span>{{/released}}</td>
+                    <td>{{generated}}</td>
+                    <td class="ala-rai-num">{{generatedcount}}</td>
+                    <td class="ala-rai-num">{{editcount}}</td>
+                    <td class="ala-rai-num">{{removecount}}</td>
+                    <td class="ala-rai-num">{{changed}}</td>
+                    <td>{{opened}}</td>
+                    <td>{{reviewtime}}</td>
+                    <td>{{reviewer}}<span class="ala-rai-course">{{reviewed}}</span></td>
+                </tr>
+                {{/rows}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasrows}}
+    {{^hasrows}}
+    <div class="ala-rai-empty lx-card">
+        <span class="ala-card-icon" aria-hidden="true"><i class="fa-solid fa-scale-balanced"></i></span>
+        <p>{{#str}}responsibleai_empty, mod_aiactivities{{/str}}</p>
+    </div>
+    {{/hasrows}}
+</div>

@@ -10,7 +10,7 @@
  * @copyright  2026 LMS-Labs
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-define(['core/notification'], function(Notification) {
+define(['core/notification', 'mod_aiactivities/combobox'], function(Notification, Combobox) {
     'use strict';
 
     var CONFIG = null;
@@ -42,8 +42,14 @@ define(['core/notification'], function(Notification) {
     var selectedAlaJobLevels = []; // Multi-select job levels (pill buttons)
     var selectedAlaJobRoles = []; // Multi-select job roles (chips input)
     var progressErrorShown = false; // Only surface a save-progress failure once per page load.
+    var reviewSeen = []; // Activities the teacher opened (previewed or edited) while the set waits for review.
+    var reviewStartedAt = 0; // When the review panel was shown, for the review time sent on release.
 
     // ========== LANGUAGE STRINGS ==========
+
+    /** MDS Button classes (Moodle Design System) for primary and secondary actions built in JavaScript. */
+    var BTN_PRIMARY = 'mds-btn btn btn-primary mds-btn--size-md ala-btn ala-btn-primary';
+    var BTN_SECONDARY = 'mds-btn btn btn-secondary mds-btn--size-md ala-btn ala-btn-outline';
 
     /**
      * Look up a user-facing string supplied by PHP in CONFIG.strings.
@@ -387,62 +393,21 @@ define(['core/notification'], function(Notification) {
     // ----------------------------------------------------------------------------
 
     var ICONS = {
-        shield: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 ' +
-            '7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 ' +
-            '0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>',
-        book: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 ' +
-            '0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>',
-        lightbulb: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 ' +
-            '1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 ' +
-            '22h4"/></svg>',
-        gear: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 ' +
-            '0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 ' +
-            '0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 ' +
-            '0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 ' +
-            '0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 ' +
-            '.73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle ' +
-            'cx="12" cy="12" r="3"/></svg>',
-        heart: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 ' +
-            '3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 ' +
-            '5.5l7 7Z"/></svg>',
-        star: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 ' +
-            '8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
-        check: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 ' +
-            '1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>',
-        warning: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 ' +
-            '0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
-        clock: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" ' +
-            'r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
-        target: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" ' +
-            'r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
-        users: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 ' +
-            '0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 ' +
-            '0 0 1 0 7.75"/></svg>',
-        tool: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 ' +
-            '0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 ' +
-            '7.94-7.94l-3.76 3.76z"/></svg>',
-        flag: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 ' +
-            '2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>',
-        eye: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 ' +
-            '0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" ' +
-            'r="3"/></svg>',
-        lock: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" ' +
-            'x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
+        shield: '<i class="fa-solid fa-shield-halved ala-ico ala-ico-28" aria-hidden="true"></i>',
+        book: '<i class="fa-solid fa-book ala-ico ala-ico-28" aria-hidden="true"></i>',
+        lightbulb: '<i class="fa-solid fa-lightbulb ala-ico ala-ico-28" aria-hidden="true"></i>',
+        gear: '<i class="fa-solid fa-gear ala-ico ala-ico-28" aria-hidden="true"></i>',
+        heart: '<i class="fa-solid fa-heart ala-ico ala-ico-28" aria-hidden="true"></i>',
+        star: '<i class="fa-solid fa-star ala-ico ala-ico-28" aria-hidden="true"></i>',
+        check: '<i class="fa-solid fa-circle-check ala-ico ala-ico-28" aria-hidden="true"></i>',
+        warning: '<i class="fa-solid fa-triangle-exclamation ala-ico ala-ico-28" aria-hidden="true"></i>',
+        clock: '<i class="fa-solid fa-clock ala-ico ala-ico-28" aria-hidden="true"></i>',
+        target: '<i class="fa-solid fa-bullseye ala-ico ala-ico-28" aria-hidden="true"></i>',
+        users: '<i class="fa-solid fa-users ala-ico ala-ico-28" aria-hidden="true"></i>',
+        tool: '<i class="fa-solid fa-wrench ala-ico ala-ico-28" aria-hidden="true"></i>',
+        flag: '<i class="fa-solid fa-flag ala-ico ala-ico-28" aria-hidden="true"></i>',
+        eye: '<i class="fa-solid fa-eye ala-ico ala-ico-28" aria-hidden="true"></i>',
+        lock: '<i class="fa-solid fa-lock ala-ico ala-ico-28" aria-hidden="true"></i>'
     };
 
     /**
@@ -741,9 +706,7 @@ define(['core/notification'], function(Notification) {
     }
 
     // ========== ESTIMATED TIME ==========
-    var clockSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 ' +
-        '12 12 16 14"/></svg>';
+    var clockSvg = '<i class="fa-solid fa-clock ala-ico ala-ico-24" aria-hidden="true"></i>';
 
     /**
      * Format an estimated duration as a short human readable string.
@@ -1207,7 +1170,7 @@ define(['core/notification'], function(Notification) {
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.id = 'ala-next-btn';
-        btn.className = 'ala-btn ala-btn-primary ala-next-btn';
+        btn.className = BTN_PRIMARY + ' ala-next-btn';
         btn.textContent = label;
         btn.appendChild(nextArrowIcon());
         btn.addEventListener('click', function() {
@@ -1633,10 +1596,8 @@ define(['core/notification'], function(Notification) {
             html += '<p class="ala-activity-question">' + escapeHtml(activity.question) + '</p>';
         }
         html += '<div class="ala-columns-layout">';
-        html += '<div class="ala-column ala-column-a"><div class="ala-column-header ala-column-header-a"><svg ' +
-            'class="ala-col-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 ' +
-            '17l-5-5"/></svg>' +
+        html += '<div class="ala-column ala-column-a"><div class="ala-column-header ala-column-header-a">' +
+            '<i class="fa-solid fa-check ala-ico ala-ico-18 ala-col-icon" aria-hidden="true"></i>' +
             escapeHtml(activity.columnA) + '</div><div class="ala-column-items">';
         activity.items.forEach(function(item) {
             if (item.column === 'A') {
@@ -1644,10 +1605,8 @@ define(['core/notification'], function(Notification) {
             }
         });
         html += '</div></div>';
-        html += '<div class="ala-column ala-column-b"><div class="ala-column-header ala-column-header-b"><svg ' +
-            'class="ala-col-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path ' +
-            'd="m6 6 12 12"/></svg>' +
+        html += '<div class="ala-column ala-column-b"><div class="ala-column-header ala-column-header-b">' +
+            '<i class="fa-solid fa-xmark ala-ico ala-ico-18 ala-col-icon" aria-hidden="true"></i>' +
             escapeHtml(activity.columnB) + '</div><div class="ala-column-items">';
         activity.items.forEach(function(item) {
             if (item.column === 'B') {
@@ -1930,12 +1889,8 @@ define(['core/notification'], function(Notification) {
         container.innerHTML = html;
 
         var resultEl = container.querySelector('#ala-cardselect-inline-result');
-        var tickSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 ' +
-            '17l-5-5"/></svg>';
-        var crossSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
-            'stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path ' +
-            'd="m6 6 12 12"/></svg>';
+        var tickSvg = '<i class="fa-solid fa-check ala-ico ala-ico-18" aria-hidden="true"></i>';
+        var crossSvg = '<i class="fa-solid fa-xmark ala-ico ala-ico-18" aria-hidden="true"></i>';
 
         var cards = container.querySelectorAll('.ala-card-option');
         cards.forEach(function(card) {
@@ -2042,15 +1997,11 @@ define(['core/notification'], function(Notification) {
             html += '</div>';
 
             html += '<div class="ala-columns-layout">';
-            html += '<div class="ala-column ala-column-a" data-col="A"><div class="ala-column-header ala-column-header-a"><svg ' +
-                'class="ala-col-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
-                'stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 ' +
-                '17l-5-5"/></svg>' +
+            html += '<div class="ala-column ala-column-a" data-col="A"><div class="ala-column-header ala-column-header-a">' +
+            '<i class="fa-solid fa-check ala-ico ala-ico-18 ala-col-icon" aria-hidden="true"></i>' +
                 escapeHtml(activity.columnA) + '</div><div class="ala-column-items" id="ala-col-a"></div></div>';
-            html += '<div class="ala-column ala-column-b" data-col="B"><div class="ala-column-header ala-column-header-b"><svg ' +
-                'class="ala-col-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
-                'stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 ' +
-                '18"/><path d="m6 6 12 12"/></svg>' +
+            html += '<div class="ala-column ala-column-b" data-col="B"><div class="ala-column-header ala-column-header-b">' +
+            '<i class="fa-solid fa-xmark ala-ico ala-ico-18 ala-col-icon" aria-hidden="true"></i>' +
                 escapeHtml(activity.columnB) + '</div><div class="ala-column-items" id="ala-col-b"></div></div>';
             html += '</div>';
 
@@ -2514,10 +2465,7 @@ define(['core/notification'], function(Notification) {
                     (isSelected ? 'true' : 'false') + '"' +
                     (isTouchDevice ? '' : ' draggable="true"') + '>';
                 html += '<span class="ala-order-handle" aria-hidden="true">';
-                html += '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" ' +
-                    'stroke="currentColor" stroke-width="2"><circle cx="9" cy="5" r="1"/><circle cx="15" cy="5" r="1"/><circle ' +
-                    'cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="19" ' +
-                    'r="1"/></svg>';
+                html += '<i class="fa-solid fa-grip-vertical ala-ico ala-ico-20" aria-hidden="true"></i>';
                 html += '</span>';
                 html += '<span class="ala-order-num">' + (idx + 1) + '</span>';
                 html += '<span class="ala-order-text">' + escapeHtml(item) + '</span>';
@@ -2526,7 +2474,7 @@ define(['core/notification'], function(Notification) {
             html += '</div>';
 
             html += '<div class="ala-ordering-actions">';
-            html += '<button type="button" class="ala-btn ala-btn-primary" id="ala-check-order">' +
+            html += '<button type="button" class="' + BTN_PRIMARY + '" id="ala-check-order">' +
                 escapeHtml(str('check_btn', 'Check')) + '</button>';
             html += '</div>';
 
@@ -2690,17 +2638,13 @@ define(['core/notification'], function(Notification) {
                 escapeHtml(str('flashcard_front', 'Question')) + '</div>';
             html += '<div class="ala-flashcard-text">' + escapeHtml(card.front) + '</div>';
             html += '<div class="ala-flashcard-hint">';
-            html += '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" ' +
-                'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 15l-2 5L9 ' +
-                '9l11 4-5 2z"/><path d="M14.25 14.25L18 10"/></svg> ';
+            html += '<i class="fa-solid fa-arrow-pointer ala-ico ala-ico-16" aria-hidden="true"></i> ';
             html += escapeHtml(str('flashcard_tap', 'Tap to reveal answer'));
             html += '</div>';
             html += '</div>';
             html += '<div class="ala-flashcard-face ala-flashcard-back">';
             html += '<div class="ala-flashcard-back-icon">';
-            html += '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" ' +
-                'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" ' +
-                'r="10"/><path d="m9 12 2 2 4-4"/></svg>';
+            html += '<i class="fa-solid fa-circle-check ala-ico ala-ico-24" aria-hidden="true"></i>';
             html += '</div>';
             html += '<div class="ala-flashcard-label">' +
                 escapeHtml(str('flashcard_back', 'Answer')) + '</div>';
@@ -2712,18 +2656,14 @@ define(['core/notification'], function(Notification) {
             if (flipped) {
                 var isLast = currentCardIdx >= cards.length - 1;
                 html += '<div class="ala-flashcard-actions ala-fc-actions-appear">';
-                html += '<button type="button" class="ala-btn ala-btn-primary ala-fc-next-btn" ' +
+                html += '<button type="button" class="' + BTN_PRIMARY + ' ala-fc-next-btn" ' +
                     'id="ala-flashcard-next">';
                 if (isLast) {
-                    html += '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
-                        'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 ' +
-                        '11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg> ';
+                    html += '<i class="fa-solid fa-circle-check ala-ico ala-ico-18" aria-hidden="true"></i> ';
                     html += escapeHtml(str('flashcard_done', 'All Done!'));
                 } else {
                     html += escapeHtml(str('next_card_btn', 'Next Card'));
-                    html += ' <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
-                        'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 ' +
-                        '6-6-6-6"/></svg>';
+                    html += ' <i class="fa-solid fa-chevron-right ala-ico ala-ico-18" aria-hidden="true"></i>';
                 }
                 html += '</button>';
                 html += '</div>';
@@ -2845,14 +2785,10 @@ define(['core/notification'], function(Notification) {
                         (lastAnswerCorrect ? 'ala-tfs-result-correct' : 'ala-tfs-result-incorrect') +
                         '" role="status" aria-live="polite">';
                     if (lastAnswerCorrect) {
-                        html += '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
-                            'stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 ' +
-                            '6 9 17l-5-5"/></svg>';
+                        html += '<i class="fa-solid fa-check ala-ico ala-ico-18" aria-hidden="true"></i>';
                         html += escapeHtml(str('correct', 'Correct!'));
                     } else {
-                        html += '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
-                            'stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 ' +
-                            '6 6 18"/><path d="m6 6 12 12"/></svg>';
+                        html += '<i class="fa-solid fa-xmark ala-ico ala-ico-18" aria-hidden="true"></i>';
                         html += escapeHtml(str('incorrect', 'Incorrect!'));
                     }
                     html += '</div>';
@@ -2877,15 +2813,11 @@ define(['core/notification'], function(Notification) {
                     // Unanswered: show normal True/False buttons
                     html += '<div class="ala-tfs-buttons">';
                     html += '<button type="button" class="ala-btn ala-tfs-btn-false" id="ala-tfs-false">';
-                    html += '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" ' +
-                        'stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 ' +
-                        '18"/><path d="m6 6 12 12"/></svg>';
+                    html += '<i class="fa-solid fa-xmark ala-ico ala-ico-22" aria-hidden="true"></i>';
                     html += ' ' + escapeHtml(str('truefalse_false', 'False'));
                     html += '</button>';
                     html += '<button type="button" class="ala-btn ala-tfs-btn-true" id="ala-tfs-true">';
-                    html += '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" ' +
-                        'stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 ' +
-                        '17l-5-5"/></svg>';
+                    html += '<i class="fa-solid fa-check ala-ico ala-ico-22" aria-hidden="true"></i>';
                     html += ' ' + escapeHtml(str('truefalse_true', 'True'));
                     html += '</button>';
                     html += '</div>';
@@ -2906,29 +2838,21 @@ define(['core/notification'], function(Notification) {
                     if (falseCorrect) {
                         falseBtnCls += ' ala-tfs-btn-result-correct';
                         // Tick SVG
-                        falseIconHtml = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" ' +
-                            'fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" ' +
-                            'stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+                        falseIconHtml = '<i class="fa-solid fa-check ala-ico ala-ico-20" aria-hidden="true"></i>';
                     } else if (falseChosen) {
                         falseBtnCls += ' ala-tfs-btn-result-incorrect';
                         // Cross SVG
-                        falseIconHtml = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" ' +
-                            'fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" ' +
-                            'stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+                        falseIconHtml = '<i class="fa-solid fa-xmark ala-ico ala-ico-20" aria-hidden="true"></i>';
                     } else {
                         falseBtnCls += ' ala-tfs-btn-result-neutral';
                     }
 
                     if (trueCorrect) {
                         trueBtnCls += ' ala-tfs-btn-result-correct';
-                        trueIconHtml = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" ' +
-                            'fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" ' +
-                            'stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+                        trueIconHtml = '<i class="fa-solid fa-check ala-ico ala-ico-20" aria-hidden="true"></i>';
                     } else if (trueChosen) {
                         trueBtnCls += ' ala-tfs-btn-result-incorrect';
-                        trueIconHtml = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" ' +
-                            'fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" ' +
-                            'stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+                        trueIconHtml = '<i class="fa-solid fa-xmark ala-ico ala-ico-20" aria-hidden="true"></i>';
                     } else {
                         trueBtnCls += ' ala-tfs-btn-result-neutral';
                     }
@@ -2950,13 +2874,11 @@ define(['core/notification'], function(Notification) {
                     html += '</div>';
 
                     html += '<div class="ala-tfs-buttons ala-tfs-continue-row">';
-                    html += '<button type="button" class="ala-btn ala-btn-primary" id="ala-tfs-continue">';
+                    html += '<button type="button" class="' + BTN_PRIMARY + '" id="ala-tfs-continue">';
                     html += escapeHtml(currentStmtIdx < statements.length - 1
                         ? str('next_btn', 'Next')
                         : str('flashcard_done', 'Done'));
-                    html += ' <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
-                        'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 ' +
-                        '6-6-6-6"/></svg>';
+                    html += ' <i class="fa-solid fa-chevron-right ala-ico ala-ico-18" aria-hidden="true"></i>';
                     html += '</button>';
                     html += '</div>';
                 }
@@ -3130,7 +3052,7 @@ define(['core/notification'], function(Notification) {
             }
             if (allFilled) {
                 html += '<div class="ala-fib-actions">';
-                html += '<button type="button" class="ala-btn ala-btn-primary" id="ala-fib-check">' +
+                html += '<button type="button" class="' + BTN_PRIMARY + '" id="ala-fib-check">' +
                     escapeHtml(str('check_btn', 'Check')) + '</button>';
                 html += '</div>';
             }
@@ -3266,24 +3188,10 @@ define(['core/notification'], function(Notification) {
      * @type {Object}
      */
     var VOICEOVER_ICONS = {
-        play: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" ' +
-            'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
-            'stroke-linejoin="round" aria-hidden="true" focusable="false">' +
-            '<polygon points="6 3 20 12 6 21 6 3"/></svg>',
-        stop: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" ' +
-            'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
-            'stroke-linejoin="round" aria-hidden="true" focusable="false">' +
-            '<rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
-        unmuted: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" ' +
-            'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
-            'stroke-linejoin="round" aria-hidden="true" focusable="false">' +
-            '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>' +
-            '<path d="M19 5a9 9 0 0 1 0 14"/></svg>',
-        muted: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" ' +
-            'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
-            'stroke-linejoin="round" aria-hidden="true" focusable="false">' +
-            '<path d="M11 5 6 9H2v6h4l5 4z"/><line x1="22" y1="9" x2="16" y2="15"/>' +
-            '<line x1="16" y1="9" x2="22" y2="15"/></svg>'
+        play: '<i class="fa-solid fa-play ala-ico ala-ico-16" aria-hidden="true"></i>',
+        stop: '<i class="fa-solid fa-stop ala-ico ala-ico-16" aria-hidden="true"></i>',
+        unmuted: '<i class="fa-solid fa-volume-high ala-ico ala-ico-16" aria-hidden="true"></i>',
+        muted: '<i class="fa-solid fa-volume-xmark ala-ico ala-ico-16" aria-hidden="true"></i>'
     };
 
     /**
@@ -3829,6 +3737,7 @@ define(['core/notification'], function(Notification) {
      * @return {void}
      */
     function openTeacherEdit(index) {
+        markReviewed(activities[index]);
         var activity = activities[index];
         if (!activity) {
             return;
@@ -3874,14 +3783,15 @@ define(['core/notification'], function(Notification) {
         html += buildEditTypeFields(activity);
 
         html += '<div class="ala-edit-actions">';
-        html += '<button type="button" id="ala-edit-save-btn" class="ala-btn ala-btn-primary">' +
+        html += '<button type="button" id="ala-edit-save-btn" class="' + BTN_PRIMARY + '">' +
             escapeHtml(str('js_edit_save', 'Save Changes')) + '</button>';
-        html += '<button type="button" id="ala-edit-cancel-btn" class="ala-btn ala-btn-outline">' +
+        html += '<button type="button" id="ala-edit-cancel-btn" class="' + BTN_SECONDARY + '">' +
             escapeHtml(str('js_edit_cancel', 'Cancel')) + '</button>';
         html += '</div>';
         html += '</div>';
 
         editContent.innerHTML = html;
+        enhanceEditForm(editContent);
 
         // Bind save
         var saveBtn = document.getElementById('ala-edit-save-btn');
@@ -4048,6 +3958,7 @@ define(['core/notification'], function(Notification) {
         }, function(result) {
             if (result.ok) {
                 activities[index] = activity;
+                markReviewed(activity);
                 closeTeacherEdit();
                 refreshActivityList();
             } else {
@@ -4101,23 +4012,14 @@ define(['core/notification'], function(Notification) {
             '<span class="ala-preview-title">' + escapeHtml(act.title) + '</span>' +
             '<span class="ala-preview-edit" data-edit-index="' + idx + '" role="button" tabindex="0"' +
             ' title="' + editLabel + '" aria-label="' + editLabel + '">' +
-            '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" ' +
-            'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
-            'stroke-linejoin="round" aria-hidden="true">' +
-            '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></span>' +
+            '<i class="fa-solid fa-pen ala-ico ala-ico-16" aria-hidden="true"></i></span>' +
             '<span class="ala-preview-play" data-preview-index="' + idx + '" role="button" tabindex="0"' +
             ' title="' + playLabel + '" aria-label="' + playLabel + '">' +
-            '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" ' +
-            'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
-            'stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg></span>' +
+            '<i class="fa-solid fa-play ala-ico ala-ico-16" aria-hidden="true"></i></span>' +
             '<span class="ala-preview-delete" data-delete-index="' + idx + '" role="button" tabindex="0"' +
             ' aria-disabled="' + (onlyOne ? 'true' : 'false') + '"' +
             ' title="' + deleteLabel + '" aria-label="' + deleteLabel + '">' +
-            '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" ' +
-            'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
-            'stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/>' +
-            '<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>' +
-            '<path d="M10 11v6"/><path d="M14 11v6"/></svg></span>' +
+            '<i class="fa-solid fa-trash-can ala-ico ala-ico-16" aria-hidden="true"></i></span>' +
             '</div>';
     }
 
@@ -4393,6 +4295,7 @@ define(['core/notification'], function(Notification) {
         // The undo bar lives in the section about to be hidden, so take the
         // offer away rather than letting it expire where nobody can see it.
         clearUndoDelete();
+        markReviewed(activities[index]);
         isPreviewMode = true;
         currentIndex = index;
         progress = {};
@@ -4450,7 +4353,7 @@ define(['core/notification'], function(Notification) {
     // ===================================================================
     /**
      * Apply the selected/unselected state to one worker-level pill, keeping the
-     * visual class and the aria-pressed state in sync.
+     * checkbox state in sync with the model.
      *
      * @param {Element} pill The pill element.
      * @param {Boolean} active Whether the pill is currently selected.
@@ -4460,13 +4363,12 @@ define(['core/notification'], function(Notification) {
         if (!pill) {
             return;
         }
-        pill.classList.toggle('ala-level-active', active);
-        pill.setAttribute('aria-pressed', active ? 'true' : 'false');
+        pill.checked = active;
     }
 
     /**
      * Reflect selectedAlaJobLevels onto every rendered worker-level pill, so the
-     * class and aria-pressed state match the model after a bulk change (for
+     * checked state matches the model after a bulk change (for
      * example the regenerate path restoring a previous selection).
      *
      * @return {void}
@@ -4491,13 +4393,12 @@ define(['core/notification'], function(Notification) {
         if (!container) {
             return;
         }
-        var removeLabel = escapeAttr(str('js_role_remove', 'Remove this job role'));
+        // MDS Tag (removable): one per job role.
         container.innerHTML = selectedAlaJobRoles.map(function(role, idx) {
-            return '<div class="ala-role-chip">' +
-                '<span>' + escapeHtml(role) + '</span>' +
-                '<button type="button" class="ala-chip-remove" data-idx="' + idx + '"' +
-                ' aria-label="' + removeLabel + '">\u00d7</button>' +
-                '</div>';
+            return '<span class="mds-tag mds-tag--removable ala-role-chip"><span class="mds-tag__body">' +
+                '<span class="mds-tag__content"><span class="mds-tag__name">' + escapeHtml(role) + '</span></span></span>' +
+                '<button type="button" class="mds-close-button btn-close mds-close-button--sm mds-tag__remove ala-chip-remove"' +
+                ' data-idx="' + idx + '" aria-label="' + escapeAttr(strWithParam('js_cb_remove', role)) + '"></button></span>';
         }).join('');
         container.querySelectorAll('.ala-chip-remove').forEach(function(btn) {
             btn.addEventListener('click', function() {
@@ -4522,7 +4423,6 @@ define(['core/notification'], function(Notification) {
         var open = !!toggle.checked;
         fields.style.display = open ? 'block' : 'none';
         fields.hidden = !open;
-        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
 
     /**
@@ -4555,6 +4455,80 @@ define(['core/notification'], function(Notification) {
             toggle.addEventListener('change', function() {
                 applySectionToggle(toggle, fields);
             });
+        });
+    }
+
+    /**
+     * Turn the language and industry fields into MDS Comboboxes.
+     *
+     * @return {void}
+     */
+    function initComboboxes() {
+        var strings = {
+            clear: str('js_cb_clear', 'Clear'),
+            showoptions: str('js_cb_showoptions', 'Show options'),
+            remove: str('js_cb_remove', 'Remove {$a}'),
+            noresults: str('js_cb_noresults', 'No matches for \'{$a}\'. Check the spelling.'),
+            results: str('js_cb_results', '{$a} results available')
+        };
+        document.querySelectorAll('.ala-container [data-ala-combobox]').forEach(function(wrapper) {
+            Combobox.enhance(wrapper, strings);
+        });
+    }
+
+    /**
+     * Give the teacher edit form MDS Input and Text area markup, and name every field.
+     *
+     * Each field with one control gets its label tied to the control. A field with several
+     * controls (cards, items, pairs) becomes a labelled group, and each control is named from
+     * its row heading and placeholder, so screen readers announce what each box is for.
+     *
+     * @param {HTMLElement} root The edit form container.
+     * @return {void}
+     */
+    function enhanceEditForm(root) {
+        var counter = 0;
+        root.querySelectorAll('.ala-edit-field').forEach(function(fieldEl) {
+            var label = fieldEl.querySelector('.ala-edit-field-label');
+            var controls = fieldEl.querySelectorAll('.ala-edit-input');
+            if (!label || !controls.length) {
+                return;
+            }
+            label.id = label.id || 'ala-edit-lbl-' + (++counter);
+            if (controls.length === 1 && !fieldEl.querySelector('.ala-edit-subgroup')) {
+                var only = controls[0];
+                only.id = only.id || 'ala-edit-ctl-' + counter;
+                label.setAttribute('for', only.id);
+            } else {
+                var heading = document.createElement('span');
+                heading.className = label.className;
+                heading.id = label.id;
+                heading.innerHTML = label.innerHTML;
+                label.parentNode.replaceChild(heading, label);
+                fieldEl.setAttribute('role', 'group');
+                fieldEl.setAttribute('aria-labelledby', heading.id);
+                controls.forEach(function(control, i) {
+                    var row = control.closest('.ala-edit-subgroup');
+                    var rowHead = row ? row.querySelector('.ala-edit-subgroup-header') : null;
+                    var name = rowHead ? rowHead.textContent.trim() : heading.textContent.trim() + ' ' + (i + 1);
+                    var hint = control.getAttribute('placeholder');
+                    control.setAttribute('aria-label', hint ? name + ': ' + hint : name);
+                });
+            }
+        });
+        root.querySelectorAll('.ala-edit-input').forEach(function(control) {
+            if (control.closest('.mds-input, .mds-textarea')) {
+                return;
+            }
+            var isArea = control.tagName === 'TEXTAREA';
+            var outer = document.createElement('div');
+            outer.className = (isArea ? 'mds-textarea' : 'mds-input') + ' ala-edit-mds';
+            var inner = document.createElement('div');
+            inner.className = isArea ? 'mds-textarea-field-wrapper' : 'mds-input-field-wrapper';
+            control.parentNode.insertBefore(outer, control);
+            outer.appendChild(inner);
+            inner.appendChild(control);
+            control.classList.add(isArea ? 'mds-textarea-field' : 'mds-input-field', 'form-control');
         });
     }
 
@@ -4634,23 +4608,20 @@ define(['core/notification'], function(Notification) {
         // Job level pills  -  multi-select toggle.
         var pillContainer = document.getElementById('ala-job-level-pills');
         if (pillContainer) {
-            pillContainer.addEventListener('click', function(e) {
+            pillContainer.addEventListener('change', function(e) {
                 var pill = e.target.closest('.ala-level-pill');
                 if (!pill) {
                     return;
                 }
                 var val = pill.getAttribute('data-value');
                 var idx = selectedAlaJobLevels.indexOf(val);
-                if (idx > -1) {
-                    selectedAlaJobLevels.splice(idx, 1);
-                    setJobLevelPillState(pill, false);
-                } else {
+                if (pill.checked && idx === -1) {
                     selectedAlaJobLevels.push(val);
-                    setJobLevelPillState(pill, true);
+                } else if (!pill.checked && idx > -1) {
+                    selectedAlaJobLevels.splice(idx, 1);
                 }
             });
-            // The template renders every pill as aria-pressed="false"; make sure the
-            // markup matches the model from the very first paint.
+            // Make sure the checkboxes match the model from the very first paint.
             syncJobLevelPills();
         }
 
@@ -4665,6 +4636,19 @@ define(['core/notification'], function(Notification) {
                 }
             });
         }
+
+        // Language and industry are MDS Comboboxes drawn over their native selects.
+        initComboboxes();
+
+        // Voice gender is an MDS Radio group; the hidden #ala-voice-gender keeps the value.
+        var voiceGenderHidden = document.getElementById('ala-voice-gender');
+        document.querySelectorAll('input[name="ala-voice-gender"]').forEach(function(radio) {
+            radio.addEventListener('change', function() {
+                if (radio.checked && voiceGenderHidden) {
+                    voiceGenderHidden.value = radio.value;
+                }
+            });
+        });
 
         // Job role chips  -  press Enter or comma to add, max 5.
         var roleInput = document.getElementById('ala-job-role-input');
@@ -4815,6 +4799,7 @@ define(['core/notification'], function(Notification) {
                                 // The generate_async case starts the job and returns immediately
                                 // without saving  -  so the save must happen here after polling.
                                 var saveParams = {
+                                    jobid: jobId,
                                     activitiesjson: JSON.stringify(result.activities),
                                     content: content,
                                     language: language,
@@ -4933,6 +4918,7 @@ define(['core/notification'], function(Notification) {
                     var langEl = document.getElementById('ala-language');
                     if (langEl) {
                         langEl.value = savedLang;
+                        Combobox.sync(langEl);
                     }
                 }
                 var savedCount = sessionStorage.getItem('ala_activitycount_' + CONFIG.cmid);
@@ -4964,6 +4950,7 @@ define(['core/notification'], function(Notification) {
                         var industryEl = document.getElementById('ala-scenario-industry');
                         if (industryEl) {
                             industryEl.value = savedIndustry;
+                            Combobox.sync(industryEl);
                             // Repopulate the sector list for the restored industry,
                             // otherwise the saved sector has no option to select.
                             populateSectorSelect(sectorEl, industryEl.value);
@@ -5195,6 +5182,131 @@ define(['core/notification'], function(Notification) {
         }
     }
 
+    // ========== RESPONSIBLE AI ==========
+
+    /**
+     * Wire the review panel: the teacher confirms they have checked the AI-generated set, then releases it.
+     *
+     * @return {void}
+     */
+    function initReviewPanel() {
+        var ack = document.getElementById('ala-review-ack');
+        var releaseBtn = document.getElementById('ala-release-btn');
+        if (!ack || !releaseBtn) {
+            return;
+        }
+        ack.addEventListener('change', function() {
+            releaseBtn.disabled = !ack.checked;
+        });
+        reviewStartedAt = Date.now();
+        releaseBtn.addEventListener('click', function() {
+            if (!ack.checked || releaseBtn.disabled) {
+                return;
+            }
+            var total = activities.length;
+            var seen = reviewedCount();
+            if (seen < total) {
+                // Automation-bias guard (EU AI Act, Article 14(4)(b)): say how much was actually opened.
+                Notification.confirm(
+                    str('js_review_partial_title', 'Release without opening every activity?'),
+                    str('js_review_partial_message',
+                        'You have opened {$a->seen} of {$a->total} activities. Learners will see all of them.')
+                        .replace('{$a->seen}', String(seen)).replace('{$a->total}', String(total)),
+                    str('js_review_partial_release', 'Release anyway'),
+                    str('js_review_partial_keep', 'Keep checking'),
+                    function() {
+                        releaseSet(ack, releaseBtn);
+                    }
+                );
+                return;
+            }
+            releaseSet(ack, releaseBtn);
+        });
+    }
+
+    /**
+     * Record that the teacher opened an activity of the set waiting for review.
+     *
+     * @param {Object} activity The activity.
+     * @return {void}
+     */
+    function markReviewed(activity) {
+        if (activity && reviewSeen.indexOf(activity) === -1) {
+            reviewSeen.push(activity);
+        }
+    }
+
+    /**
+     * How many activities in the current set the teacher has opened.
+     *
+     * @return {Number} The count.
+     */
+    function reviewedCount() {
+        return activities.filter(function(activity) {
+            return reviewSeen.indexOf(activity) > -1;
+        }).length;
+    }
+
+    /**
+     * Send the release, with how the review went, and show the result.
+     *
+     * @param {HTMLInputElement} ack The acknowledgement checkbox.
+     * @param {HTMLButtonElement} releaseBtn The release button.
+     * @return {void}
+     */
+    function releaseSet(ack, releaseBtn) {
+        releaseBtn.disabled = true;
+        ack.disabled = true;
+        var params = {
+            acknowledged: 1,
+            previewed: reviewedCount(),
+            reviewseconds: reviewStartedAt ? Math.round((Date.now() - reviewStartedAt) / 1000) : 0
+        };
+        ajaxCall('releaseset', params, function(result) {
+            if (result && result.ok) {
+                var awaiting = document.getElementById('ala-review-awaiting');
+                var released = document.getElementById('ala-review-released');
+                var releasedText = document.getElementById('ala-review-released-text');
+                if (releasedText) {
+                    releasedText.textContent = result.reviewnotice ||
+                        str('js_review_released', 'Released to learners.');
+                }
+                if (awaiting) {
+                    awaiting.hidden = true;
+                }
+                if (released) {
+                    released.hidden = false;
+                    released.setAttribute('tabindex', '-1');
+                    released.focus();
+                }
+                return;
+            }
+            releaseBtn.disabled = false;
+            ack.disabled = false;
+            notifyError((result && result.error) ||
+                str('js_review_release_failed', 'The activities could not be released.'));
+        });
+    }
+
+    /**
+     * Wire the "About AI here" link in the learner AI notice.
+     *
+     * @return {void}
+     */
+    function initAiNotice() {
+        var link = document.querySelector('[data-action="ala-ai-about"]');
+        var panel = document.getElementById('ala-ai-about');
+        if (!link || !panel) {
+            return;
+        }
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            var open = panel.hidden;
+            panel.hidden = !open;
+            link.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+    }
+
     return {
         /**
          * Entry point called by $PAGE->requires->js_call_amd().
@@ -5216,9 +5328,11 @@ define(['core/notification'], function(Notification) {
             isTouchDevice = (('ontouchstart' in window) ||
                 (window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
 
+            initAiNotice();
             if (CONFIG.cancreate) {
                 bindSectionToggles();
                 initTeacherForm();
+                initReviewPanel();
             } else if (CONFIG.hasactivities) {
                 initStudentPlayer();
             }

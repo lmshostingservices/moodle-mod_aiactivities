@@ -67,9 +67,66 @@ if ($hassiteconfig) {
         ''
     ));
 
+    // Responsible AI (EU AI Act). Defaults favour transparency and human oversight.
+    $settings->add(new admin_setting_heading(
+        'mod_aiactivities/responsibleai_heading',
+        get_string('responsibleai_heading', 'mod_aiactivities'),
+        get_string('responsibleai_heading_desc', 'mod_aiactivities') . ' ' .
+            get_string(
+                'responsibleai_heading_report',
+                'mod_aiactivities',
+                (new moodle_url('/mod/aiactivities/responsibleai.php'))->out(false)
+            )
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'mod_aiactivities/requirereview',
+        get_string('requirereview', 'mod_aiactivities'),
+        get_string('requirereview_desc', 'mod_aiactivities'),
+        1
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'mod_aiactivities/learnernotice',
+        get_string('learnernotice', 'mod_aiactivities'),
+        get_string('learnernotice_desc', 'mod_aiactivities'),
+        1
+    ));
+
+    // A preview of the learner notice, so admins can see what the setting above shows.
+    $settings->add(new admin_setting_description(
+        'mod_aiactivities/learnernotice_preview',
+        get_string('learnernotice_preview', 'mod_aiactivities'),
+        \mod_aiactivities\local\responsible_ai::notice_preview_html()
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'mod_aiactivities/aipaused',
+        get_string('aipaused', 'mod_aiactivities'),
+        get_string('aipaused_desc', 'mod_aiactivities'),
+        0
+    ));
+
     $settings->add(new admin_setting_heading(
         'mod_aiactivities/credits_heading',
         get_string('credits_heading', 'mod_aiactivities'),
         get_string('credits_info', 'mod_aiactivities')
     ));
+
+    // The plugin's settings and the responsible AI overview sit together in one folder.
+    $ADMIN->add($parentnodename, new admin_category(
+        'modaiactivitiesfolder',
+        new lang_string('pluginname', 'mod_aiactivities'),
+        $module->is_enabled() === false
+    ));
+    $ADMIN->add('modaiactivitiesfolder', $settings);
+    $ADMIN->add('modaiactivitiesfolder', new admin_externalpage(
+        'mod_aiactivities_responsibleai',
+        new lang_string('responsibleai_report', 'mod_aiactivities'),
+        new moodle_url('/mod/aiactivities/responsibleai.php'),
+        'moodle/site:config',
+        $module->is_enabled() === false
+    ));
+    // Added above, so core must not add it again.
+    $settings = null;
 }

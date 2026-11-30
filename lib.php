@@ -398,6 +398,9 @@ function aiactivities_get_js_teacher_string_keys(): array {
         'js_delete_cancel', 'js_delete_confirm', 'js_delete_message',
         'js_delete_named', 'js_delete_title', 'js_delete_undo', 'js_deleted_notice',
         'js_err_deletefailed', 'js_err_restorefailed',
+        'js_review_released', 'js_review_release_failed',
+        'js_cb_clear', 'js_cb_noresults', 'js_cb_remove', 'js_cb_results', 'js_cb_showoptions',
+        'js_review_partial_keep', 'js_review_partial_message', 'js_review_partial_release', 'js_review_partial_title',
     ];
     return array_merge($keys, $extrakeys);
 }
@@ -455,6 +458,9 @@ function aiactivities_get_js_string_map(): array {
         'js_types_notapplied', 'js_voiceover_controls',
         'js_voiceover_mute', 'js_voiceover_play', 'js_voiceover_stop', 'js_voiceover_stop_label',
         'js_voiceover_unmute',
+        'js_review_released', 'js_review_release_failed',
+        'js_cb_clear', 'js_cb_noresults', 'js_cb_remove', 'js_cb_results', 'js_cb_showoptions',
+        'js_review_partial_keep', 'js_review_partial_message', 'js_review_partial_release', 'js_review_partial_title',
     ];
 
     return $shared + array_combine($samename, $samename);

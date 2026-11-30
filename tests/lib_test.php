@@ -24,6 +24,15 @@
 
 namespace mod_aiactivities;
 
+#[\PHPUnit\Framework\Attributes\CoversFunction('aiactivities_clamp_index')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('aiactivities_get_js_strings')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('aiactivities_delete_instance')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('aiactivities_reset_userdata')]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\manifest_storage::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\local\taxonomy::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\local\activity_types::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\local\attempt_progress::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_aiactivities\local\manifest_edit::class)]
 /**
  * Tests for the library functions and helpers.
  *

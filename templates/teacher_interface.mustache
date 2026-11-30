@@ -27,6 +27,9 @@
     * voices - array of options (value, label, selected)
     * voicegenders - array of options (value, label, selected)
     * workerlevels - array of levels (value, label)
+    * activitytypes - array of types (value, label, description, icon, checked)
+    * paused - bool, whether an administrator has paused AI generation
+    * review - object: awaiting (bool), released (bool), message (string), required (bool)
 
     Example context (json):
     {
@@ -37,156 +40,271 @@
         "activitycounts": [{"value": 8, "label": "8 activities", "selected": true}],
         "voices": [{"value": "Zephyr", "label": "Zephyr (female)", "selected": true}],
         "voicegenders": [{"value": "female", "label": "Female", "selected": true}],
-        "workerlevels": [{"value": "Worker", "label": "Worker"}]
+        "workerlevels": [{"value": "Worker", "label": "Worker"}],
+        "activitytypes": [{"value": "cardselect", "label": "Card select", "description": "Pick the right card", "icon": "fa-clone", "checked": true}],
+        "paused": false,
+        "review": {"awaiting": true, "released": false, "message": "", "required": true}
     }
 }}
-<div id="ala-app" class="ala-container">
-    {{#ownai.any}}
-    <div class="ala-byok-badge" title="{{#str}}byok_badge_title, mod_aiactivities{{/str}}">
-        <i class="fa fa-microchip" aria-hidden="true"></i>
-        <span class="ala-byok-badge-label">{{#str}}byok_badge, mod_aiactivities{{/str}}</span>
-        <span class="ala-byok-badge-detail">{{ownai.label}}</span>
+<div id="ala-app" class="ala-container mds-premium ala-teacher" data-ai-generated="true">
+    <div class="ala-teacher-top">
+        <span class="lx-eyebrow ala-eyebrow">{{#str}}teacher_eyebrow, mod_aiactivities{{/str}}</span>
+        <div class="ala-teacher-badges">
+            {{#ownai.any}}
+            <span class="mds-badge badge mds-badge--success mds-badge--subtle ala-byok-badge" title="{{#str}}byok_badge_title, mod_aiactivities{{/str}}">
+                <i class="fa-solid fa-microchip" aria-hidden="true"></i>
+                <span class="ala-byok-badge-label">{{#str}}byok_badge, mod_aiactivities{{/str}}</span>
+                <span class="ala-byok-badge-detail">{{ownai.label}}</span>
+            </span>
+            {{/ownai.any}}
+            {{^ownai.text}}
+            <span class="mds-badge badge mds-badge--primary mds-badge--subtle ala-credits-badge">
+                <i class="fa-solid fa-coins" aria-hidden="true"></i>
+                <span id="ala-credits-value">--</span>
+                <span class="ala-credits-label">{{#str}}credits_label, mod_aiactivities{{/str}}</span>
+            </span>
+            {{/ownai.text}}
+        </div>
     </div>
-    {{/ownai.any}}
-    {{^ownai.text}}
-    <div class="ala-credits-badge">
-        <svg class="ala-credits-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-            <circle cx="12" cy="12" r="10"/>
-            <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/>
-            <path d="M12 18V6"/>
-        </svg>
-        <span id="ala-credits-value">--</span>
-        <span class="ala-credits-label">{{#str}}credits_label, mod_aiactivities{{/str}}</span>
-    </div>
-    {{/ownai.text}}
 
-    <div id="ala-form-section" class="ala-card" {{#hasactivities}}style="display:none;"{{/hasactivities}}>
-        <h3 class="ala-card-title">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg>
-            {{#str}}page_heading, mod_aiactivities{{/str}}
-        </h3>
-        <p class="ala-intro">{{#str}}page_intro, mod_aiactivities{{/str}}</p>
+    {{#paused}}
+    <div class="mds-alert alert mds-alert--warning alert-warning ala-paused-alert" role="status">
+        <span class="mds-alert-icon-wrap" aria-hidden="true"><span class="mds-alert-icon"></span></span>
+        <div class="mds-alert-content">
+            <div class="mds-alert-text">
+                <p class="mds-alert-title">{{#str}}paused_title, mod_aiactivities{{/str}}</p>
+                <p class="mds-alert-message">{{#str}}paused_message, mod_aiactivities{{/str}}</p>
+            </div>
+        </div>
+    </div>
+    {{/paused}}
+
+    <div id="ala-form-section" class="ala-card lx-card" {{#hasactivities}}style="display:none;"{{/hasactivities}}>
+        <div class="ala-card-head">
+            <span class="ala-card-icon" aria-hidden="true"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+            <div class="ala-card-headtext">
+                <h3 class="ala-card-title">{{#str}}page_heading, mod_aiactivities{{/str}}</h3>
+                <p class="ala-intro">{{#str}}page_intro, mod_aiactivities{{/str}}</p>
+            </div>
+        </div>
+
+        <details class="ala-literacy">
+            <summary class="ala-literacy-summary">
+                <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>
+                <span>{{#str}}literacy_title, mod_aiactivities{{/str}}</span>
+            </summary>
+            <div class="ala-literacy-body">
+                <ul class="ala-literacy-list">
+                    <li><strong>{{#str}}literacy_responsible_title, mod_aiactivities{{/str}}</strong> {{#str}}literacy_responsible, mod_aiactivities{{/str}}</li>
+                    <li><strong>{{#str}}literacy_limits_title, mod_aiactivities{{/str}}</strong> {{#str}}literacy_limits, mod_aiactivities{{/str}}</li>
+                    <li><strong>{{#str}}literacy_bias_title, mod_aiactivities{{/str}}</strong> {{#str}}literacy_bias, mod_aiactivities{{/str}}</li>
+                    <li><strong>{{#str}}literacy_data_title, mod_aiactivities{{/str}}</strong> {{#str}}literacy_data, mod_aiactivities{{/str}}</li>
+                    <li><strong>{{#str}}literacy_report_title, mod_aiactivities{{/str}}</strong> {{#str}}literacy_report, mod_aiactivities{{/str}}</li>
+                </ul>
+            </div>
+        </details>
 
         <form id="ala-form">
-            <div class="ala-form-group">
-                <label for="ala-content" class="ala-label">{{#str}}content_label, mod_aiactivities{{/str}}</label>
-                <textarea id="ala-content" class="ala-textarea" rows="10" placeholder="{{#str}}content_placeholder, mod_aiactivities{{/str}}"></textarea>
-                <small class="ala-help">{{#str}}content_help, mod_aiactivities{{/str}}</small>
+            <div class="mds-textarea ala-form-group">
+                <div class="mds-textarea-label-row">
+                    <label class="mds-textarea-label form-label" for="ala-content"><span class="mds-textarea-label-text">{{#str}}content_label, mod_aiactivities{{/str}}</span></label>
+                </div>
+                <div class="mds-textarea-field-wrapper">
+                    <textarea id="ala-content" class="mds-textarea-field form-control" rows="10" placeholder="{{#str}}content_placeholder, mod_aiactivities{{/str}}" aria-describedby="ala-content-help"></textarea>
+                </div>
+                <div class="mds-textarea-footer"><span id="ala-content-help" class="mds-textarea-supporting-text">{{#str}}content_help, mod_aiactivities{{/str}}</span></div>
             </div>
 
             <div class="ala-form-row">
                 <div class="ala-form-group ala-half">
-                    <label for="ala-language" class="ala-label">{{#str}}language_label, mod_aiactivities{{/str}}</label>
-                    <select id="ala-language" class="ala-select">
-                        {{#languages}}
-                            <optgroup label="{{label}}">
-                                {{#options}}
-                                    <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
-                                {{/options}}
-                            </optgroup>
-                        {{/languages}}
-                    </select>
+                    {{! MDS Combobox (26 languages: typing narrows the list). The native select keeps the value. }}
+                    <div class="mds-input mds-search-input mds-combobox ala-combobox" data-ala-combobox="ala-language">
+                        <div class="mds-input-label-row">
+                            <label class="mds-input-label form-label" for="ala-language-cb"><span class="mds-input-label-text">{{#str}}language_label, mod_aiactivities{{/str}}</span></label>
+                        </div>
+                        <div class="mds-input-field-wrapper">
+                            <div role="presentation" class="mds-combobox__field">
+                                <input id="ala-language-cb" class="mds-input-field form-control mds-input-field--with-action" placeholder="{{#str}}language_search_placeholder, mod_aiactivities{{/str}}" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" autocomplete="off" type="text" value="">
+                                <span class="mds-combobox__live" role="status"></span>
+                            </div>
+                            <div class="mds-input-actions"></div>
+                        </div>
+                        <select id="ala-language" class="ala-combobox-native" tabindex="-1" aria-hidden="true">
+                            {{#languages}}
+                                <optgroup label="{{label}}">
+                                    {{#options}}
+                                        <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+                                    {{/options}}
+                                </optgroup>
+                            {{/languages}}
+                        </select>
+                    </div>
                 </div>
                 <div class="ala-form-group ala-half">
-                    <label for="ala-activitycount" class="ala-label">{{#str}}activitycount_label, mod_aiactivities{{/str}}</label>
-                    <select id="ala-activitycount" class="ala-select">
-                        {{#activitycounts}}
-                            <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
-                        {{/activitycounts}}
-                    </select>
+                    <div class="mds-select">
+                        <div class="mds-select-label-row">
+                            <label class="mds-select-label form-label" for="ala-activitycount"><span class="mds-select-label-text">{{#str}}activitycount_label, mod_aiactivities{{/str}}</span></label>
+                        </div>
+                        <div class="mds-select-field-wrapper">
+                            <select id="ala-activitycount" class="mds-select-field form-select">
+                                {{#activitycounts}}
+                                    <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+                                {{/activitycounts}}
+                            </select>
+                            <span class="mds-select-icons" aria-hidden="true"><span class="mds-select-chevron"></span></span>
+                        </div>
+                    </div>
                 </div>
             </div>
 
             <fieldset class="ala-form-group ala-types-fieldset">
                 <legend class="ala-label">{{#str}}activitytypes_label, mod_aiactivities{{/str}}</legend>
+                <button type="button" id="ala-types-all" class="mds-btn btn btn-ghost mds-btn--size-sm ala-link-btn">{{#str}}activitytypes_selectall, mod_aiactivities{{/str}}</button>
                 <small class="ala-help">{{#str}}activitytypes_help, mod_aiactivities{{/str}}</small>
                 <div class="ala-types-grid" id="ala-activity-types">
                     {{#activitytypes}}
-                        <label class="ala-type-option">
+                        <label class="ala-type-option ala-type-{{value}}">
                             <input type="checkbox" class="ala-type-checkbox" value="{{value}}" {{#checked}}checked{{/checked}}>
-                            <span class="ala-type-name">{{label}}</span>
+                            <span class="ala-type-card">
+                                <span class="ala-type-icon" aria-hidden="true"><i class="fa-solid {{icon}}"></i></span>
+                                <span class="ala-type-text">
+                                    <span class="ala-type-name">{{label}}</span>
+                                    <span class="ala-type-desc">{{description}}</span>
+                                </span>
+                                <span class="ala-type-tick" aria-hidden="true"><i class="fa-solid fa-check"></i></span>
+                            </span>
                         </label>
                     {{/activitytypes}}
                 </div>
-                <div class="ala-types-actions">
-                    <button type="button" id="ala-types-all" class="ala-link-btn">{{#str}}activitytypes_selectall, mod_aiactivities{{/str}}</button>
-                </div>
             </fieldset>
 
-            <div class="ala-scenario-section">
-                <div class="ala-form-group">
-                    <label class="ala-toggle-label">
-                        <input type="checkbox" id="ala-scenario-toggle" class="ala-toggle-checkbox">
-                        <span class="ala-toggle-switch"></span>
-                        <span class="ala-toggle-text">{{#str}}scenario_toggle, mod_aiactivities{{/str}}</span>
-                    </label>
-                    <small class="ala-help">{{#str}}scenario_help, mod_aiactivities{{/str}}</small>
+            <div class="ala-option-section ala-scenario-section">
+                {{! MDS Checkbox: the option is submitted with the form and has supporting text, so not a Switch. }}
+                <div class="mds-checkbox form-check ala-option-check">
+                    <div class="mds-checkbox-input-wrapper">
+                        <input class="mds-checkbox-input form-check-input" type="checkbox" id="ala-scenario-toggle" aria-describedby="ala-scenario-help">
+                    </div>
+                    <label class="mds-checkbox-label form-check-label" for="ala-scenario-toggle"><span class="mds-checkbox-label-text">{{#str}}scenario_toggle, mod_aiactivities{{/str}}</span></label>
+                    <div id="ala-scenario-help" class="mds-checkbox-feedback mds-checkbox-supporting-text">{{#str}}scenario_help, mod_aiactivities{{/str}}</div>
                 </div>
                 <div id="ala-scenario-fields" class="ala-scenario-fields" style="display:none;" hidden>
                     <div class="ala-form-row ala-form-row-3">
                         <div class="ala-form-group ala-third">
-                            <label for="ala-scenario-country" class="ala-label">{{#str}}scenario_country, mod_aiactivities{{/str}}</label>
-                            <input type="text" id="ala-scenario-country" class="ala-input" placeholder="{{#str}}scenario_country_placeholder, mod_aiactivities{{/str}}">
+                            <div class="mds-input">
+                                <div class="mds-input-label-row">
+                                    <label class="mds-input-label form-label" for="ala-scenario-country"><span class="mds-input-label-text">{{#str}}scenario_country, mod_aiactivities{{/str}}</span></label>
+                                </div>
+                                <div class="mds-input-field-wrapper">
+                                    <input type="text" id="ala-scenario-country" class="mds-input-field form-control" placeholder="{{#str}}scenario_country_placeholder, mod_aiactivities{{/str}}">
+                                </div>
+                            </div>
                         </div>
-                        <div class="ala-form-group ala-third">
-                            <label for="ala-scenario-industry" class="ala-label">{{#str}}scenario_industry, mod_aiactivities{{/str}}</label>
-                            <select id="ala-scenario-industry" class="ala-input">
-                                <option value="">{{#str}}scenario_industry_placeholder_select, mod_aiactivities{{/str}}</option>
-                            </select>
+                        <div class="ala-form-group ala-twothirds">
+                            {{! MDS Combobox (about 60 industries). }}
+                            <div class="mds-input mds-search-input mds-combobox ala-combobox" data-ala-combobox="ala-scenario-industry" data-ala-combobox-optional="1">
+                                <div class="mds-input-label-row">
+                                    <label class="mds-input-label form-label" for="ala-scenario-industry-cb"><span class="mds-input-label-text">{{#str}}scenario_industry, mod_aiactivities{{/str}}</span></label>
+                                </div>
+                                <div class="mds-input-field-wrapper">
+                                    <div role="presentation" class="mds-combobox__field">
+                                        <input id="ala-scenario-industry-cb" class="mds-input-field form-control mds-input-field--with-action" placeholder="{{#str}}industry_search_placeholder, mod_aiactivities{{/str}}" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" autocomplete="off" type="text" value="">
+                                        <span class="mds-combobox__live" role="status"></span>
+                                    </div>
+                                    <div class="mds-input-actions"></div>
+                                </div>
+                                <select id="ala-scenario-industry" class="ala-combobox-native" tabindex="-1" aria-hidden="true">
+                                    <option value="">{{#str}}scenario_industry_placeholder_select, mod_aiactivities{{/str}}</option>
+                                </select>
+                            </div>
                         </div>
-                        <div class="ala-form-group ala-third">
-                            <span class="ala-label" id="ala-job-level-label">{{#str}}scenario_worker_level, mod_aiactivities{{/str}} <small>{{#str}}scenario_worker_level_hint, mod_aiactivities{{/str}}</small></span>
-                            <div class="ala-level-pills" id="ala-job-level-pills" role="group" aria-labelledby="ala-job-level-label">
-                                {{#workerlevels}}
-                                    <button type="button" class="ala-level-pill" data-value="{{value}}" aria-pressed="false">{{label}}</button>
-                                {{/workerlevels}}
+                    </div>
+                    <fieldset class="ala-form-group ala-level-fieldset">
+                        <legend class="ala-label" id="ala-job-level-label">{{#str}}scenario_worker_level, mod_aiactivities{{/str}} <small>{{#str}}scenario_worker_level_hint, mod_aiactivities{{/str}}</small></legend>
+                        <div class="ala-level-options" id="ala-job-level-pills">
+                            {{#workerlevels}}
+                                <div class="mds-checkbox form-check">
+                                    <div class="mds-checkbox-input-wrapper">
+                                        <input class="mds-checkbox-input form-check-input ala-level-pill" type="checkbox" id="ala-level-{{value}}" data-value="{{value}}">
+                                    </div>
+                                    <label class="mds-checkbox-label form-check-label" for="ala-level-{{value}}"><span class="mds-checkbox-label-text">{{label}}</span></label>
+                                </div>
+                            {{/workerlevels}}
+                        </div>
+                    </fieldset>
+                    <div class="ala-form-row">
+                        <div class="ala-form-group">
+                            <div class="mds-select">
+                                <div class="mds-select-label-row">
+                                    <label class="mds-select-label form-label" for="ala-scenario-sector"><span class="mds-select-label-text">{{#str}}scenario_sector, mod_aiactivities{{/str}} <span class="ala-optional">{{#str}}optional_hint, mod_aiactivities{{/str}}</span></span></label>
+                                </div>
+                                <div class="mds-select-field-wrapper">
+                                    <select id="ala-scenario-sector" class="mds-select-field form-select" disabled>
+                                        <option value="">{{#str}}scenario_sector_placeholder, mod_aiactivities{{/str}}</option>
+                                    </select>
+                                    <span class="mds-select-icons" aria-hidden="true"><span class="mds-select-chevron"></span></span>
+                                </div>
                             </div>
                         </div>
                     </div>
                     <div class="ala-form-row">
                         <div class="ala-form-group">
-                            <label for="ala-scenario-sector" class="ala-label">{{#str}}scenario_sector, mod_aiactivities{{/str}} <small>{{#str}}optional_hint, mod_aiactivities{{/str}}</small></label>
-                            <select id="ala-scenario-sector" class="ala-input" disabled>
-                                <option value="">{{#str}}scenario_sector_placeholder, mod_aiactivities{{/str}}</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="ala-form-row">
-                        <div class="ala-form-group">
-                            <label for="ala-job-role-input" class="ala-label">{{#str}}scenario_jobroles, mod_aiactivities{{/str}} <small>{{#str}}scenario_jobroles_hint, mod_aiactivities{{/str}}</small></label>
-                            <div class="ala-role-chips" id="ala-job-role-chips"></div>
-                            <input type="text" id="ala-job-role-input" class="ala-input" placeholder="{{#str}}scenario_jobroles_placeholder, mod_aiactivities{{/str}}">
+                            <div class="mds-input">
+                                <div class="mds-input-label-row">
+                                    <label class="mds-input-label form-label" for="ala-job-role-input"><span class="mds-input-label-text">{{#str}}scenario_jobroles, mod_aiactivities{{/str}} <span class="ala-optional">{{#str}}optional_hint, mod_aiactivities{{/str}}</span></span></label>
+                                </div>
+                                <div class="ala-role-chips" id="ala-job-role-chips"></div>
+                                <div class="mds-input-field-wrapper">
+                                    <input type="text" id="ala-job-role-input" class="mds-input-field form-control" placeholder="{{#str}}scenario_jobroles_placeholder, mod_aiactivities{{/str}}" aria-describedby="ala-job-role-help">
+                                </div>
+                                <div id="ala-job-role-help" class="mds-input-supporting-text">{{#str}}scenario_jobroles_hint, mod_aiactivities{{/str}}</div>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="ala-voiceover-section">
-                <div class="ala-form-group">
-                    <label class="ala-toggle-label">
-                        <input type="checkbox" id="ala-voiceover-toggle" class="ala-toggle-checkbox">
-                        <span class="ala-toggle-switch"></span>
-                        <span class="ala-toggle-text">{{#str}}voiceover_toggle, mod_aiactivities{{/str}} <small>{{#ownai.freevoice}}{{#str}}byok_voice_note, mod_aiactivities{{/str}}{{/ownai.freevoice}}{{^ownai.freevoice}}{{#str}}voiceover_credit_note, mod_aiactivities{{/str}}{{/ownai.freevoice}}</small></span>
-                    </label>
-                    <small class="ala-help">{{#str}}voiceover_help, mod_aiactivities{{/str}}</small>
+            <div class="ala-option-section ala-voiceover-section">
+                <div class="mds-checkbox form-check ala-option-check">
+                    <div class="mds-checkbox-input-wrapper">
+                        <input class="mds-checkbox-input form-check-input" type="checkbox" id="ala-voiceover-toggle" aria-describedby="ala-voiceover-help">
+                    </div>
+                    <label class="mds-checkbox-label form-check-label" for="ala-voiceover-toggle"><span class="mds-checkbox-label-text">{{#str}}voiceover_toggle, mod_aiactivities{{/str}}</span></label>
+                    <div id="ala-voiceover-help" class="mds-checkbox-feedback mds-checkbox-supporting-text">{{#str}}voiceover_help, mod_aiactivities{{/str}} {{#ownai.freevoice}}{{#str}}byok_voice_note, mod_aiactivities{{/str}}{{/ownai.freevoice}}{{^ownai.freevoice}}{{#str}}voiceover_credit_note, mod_aiactivities{{/str}}{{/ownai.freevoice}}</div>
                 </div>
                 <div id="ala-voiceover-fields" class="ala-voiceover-fields" style="display:none;" hidden>
                     <div class="ala-form-row ala-form-row-2">
                         <div class="ala-form-group ala-half">
-                            <label for="ala-voice-gender" class="ala-label">{{#str}}voice_gender, mod_aiactivities{{/str}}</label>
-                            <select id="ala-voice-gender" class="ala-input">
-                                {{#voicegenders}}
-                                    <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
-                                {{/voicegenders}}
-                            </select>
+                            {{! MDS Radio group: two options people should see at once. }}
+                            <div class="mds-radio-group">
+                                <div class="mds-radio-group-label-row"><span id="ala-voice-gender-label" class="mds-radio-group-label"><span class="mds-radio-group-label-text">{{#str}}voice_gender, mod_aiactivities{{/str}}</span></span></div>
+                                <div role="radiogroup" aria-labelledby="ala-voice-gender-label" class="mds-radio-group-options mds-radio-group-options--horizontal">
+                                    {{#voicegenders}}
+                                        <div class="mds-radio form-check">
+                                            <div class="mds-radio-input-wrapper">
+                                                <input class="mds-radio-input form-check-input" type="radio" name="ala-voice-gender" id="ala-voice-gender-{{value}}" value="{{value}}" {{#selected}}checked{{/selected}}>
+                                            </div>
+                                            <label class="mds-radio-label form-check-label" for="ala-voice-gender-{{value}}">{{label}}</label>
+                                        </div>
+                                    {{/voicegenders}}
+                                </div>
+                                <input type="hidden" id="ala-voice-gender" value="{{#voicegenders}}{{#selected}}{{value}}{{/selected}}{{/voicegenders}}">
+                            </div>
                         </div>
                         <div class="ala-form-group ala-half">
-                            <label for="ala-voice-id" class="ala-label">{{#str}}voice_label, mod_aiactivities{{/str}}</label>
-                            <select id="ala-voice-id" class="ala-input">
-                                {{#voices}}
-                                    <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
-                                {{/voices}}
-                            </select>
+                            <div class="mds-select">
+                                <div class="mds-select-label-row">
+                                    <label class="mds-select-label form-label" for="ala-voice-id"><span class="mds-select-label-text">{{#str}}voice_label, mod_aiactivities{{/str}}</span></label>
+                                </div>
+                                <div class="mds-select-field-wrapper">
+                                    <select id="ala-voice-id" class="mds-select-field form-select" aria-describedby="ala-voice-ai-note">
+                                        {{#voices}}
+                                            <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+                                        {{/voices}}
+                                    </select>
+                                    <span class="mds-select-icons" aria-hidden="true"><span class="mds-select-chevron"></span></span>
+                                </div>
+                                <div id="ala-voice-ai-note" class="mds-select-supporting-text">{{#str}}voice_ai_note, mod_aiactivities{{/str}}</div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -203,16 +321,20 @@
                 </div>
             </div>
 
+            {{#review.required}}
+            <p class="ala-help ala-review-hint"><i class="fa-solid fa-user-check" aria-hidden="true"></i> {{#str}}review_hint, mod_aiactivities{{/str}}</p>
+            {{/review.required}}
+
             <div class="ala-form-actions">
-                <button type="button" id="ala-generate-btn" class="ala-btn ala-btn-primary">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v14"/><path d="m5 10 7 7 7-7"/></svg>
+                <button type="button" id="ala-generate-btn" class="mds-btn btn btn-primary mds-btn--size-lg ala-btn ala-btn-primary" {{#paused}}disabled{{/paused}}>
+                    <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
                     {{#str}}generate_btn, mod_aiactivities{{/str}}
                 </button>
             </div>
 
-            <div id="ala-progress-bar" class="ala-progress-container" style="display:none;">
-                <div class="ala-progress-bar">
-                    <div class="ala-progress-fill" id="ala-progress-fill"></div>
+            <div id="ala-progress-bar" class="ala-progress-container mds-progress-bar" style="display:none;">
+                <div class="ala-progress-bar progress mds-progress-bar-track" role="progressbar" aria-labelledby="ala-progress-text" aria-valuemin="0" aria-valuemax="100">
+                    <div class="ala-progress-fill progress-bar mds-progress-bar-fill" id="ala-progress-fill"></div>
                 </div>
                 <p class="ala-progress-text" id="ala-progress-text" role="status" aria-live="polite">{{#str}}generating, mod_aiactivities{{/str}}</p>
             </div>
@@ -220,25 +342,57 @@
     </div>
 
     {{#hasactivities}}
-        <div id="ala-manage-section" class="ala-card ala-manage-card">
-            <div class="ala-teacher-info-banner">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-                <span>{{#str}}manage_live_banner, mod_aiactivities{{/str}}</span>
+        <div id="ala-review-panel" class="ala-review-panel" data-released="{{#review.released}}1{{/review.released}}{{^review.released}}0{{/review.released}}">
+            {{#review.awaiting}}
+            <div class="mds-alert alert mds-alert--warning alert-warning ala-review-alert" id="ala-review-awaiting">
+                <span class="mds-alert-icon-wrap" aria-hidden="true"><span class="mds-alert-icon"></span></span>
+                <div class="mds-alert-content">
+                    <div class="mds-alert-text">
+                        <p class="mds-alert-title">{{#str}}review_awaiting_title, mod_aiactivities{{/str}}</p>
+                        <p class="mds-alert-message">{{#str}}review_awaiting_message, mod_aiactivities{{/str}}</p>
+                    </div>
+                    <div class="ala-review-actions">
+                        <div class="mds-checkbox form-check ala-review-ack">
+                            <div class="mds-checkbox-input-wrapper"><input class="mds-checkbox-input form-check-input" type="checkbox" id="ala-review-ack"></div>
+                            <label class="mds-checkbox-label form-check-label" for="ala-review-ack"><span class="mds-checkbox-label-text">{{#str}}review_ack, mod_aiactivities{{/str}}</span></label>
+                        </div>
+                        <button type="button" id="ala-release-btn" class="mds-btn btn btn-primary mds-btn--size-md" disabled>
+                            <i class="fa-solid fa-user-check" aria-hidden="true"></i>
+                            {{#str}}review_release_btn, mod_aiactivities{{/str}}
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {{/review.awaiting}}
+            <div class="mds-alert alert mds-alert--success alert-success mds-alert--no-title ala-review-done" id="ala-review-released" {{^review.released}}hidden{{/review.released}}>
+                <span class="mds-alert-icon-wrap" aria-hidden="true"><span class="mds-alert-icon"></span></span>
+                <div class="mds-alert-content">
+                    <div class="mds-alert-text" role="status"><p class="mds-alert-message" id="ala-review-released-text">{{review.message}}</p></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="ala-manage-section" class="ala-card lx-card ala-manage-card">
+            <div class="mds-alert alert mds-alert--no-title ala-teacher-info-banner">
+                <span class="mds-alert-icon-wrap" aria-hidden="true"><span class="mds-alert-icon"></span></span>
+                <div class="mds-alert-content">
+                    <div class="mds-alert-text"><p class="mds-alert-message">{{#str}}manage_live_banner, mod_aiactivities{{/str}}</p></div>
+                </div>
             </div>
             <div class="ala-manage-header">
                 <h3 class="ala-card-title">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+                    <span class="ala-card-icon ala-card-icon--sm" aria-hidden="true"><i class="fa-solid fa-list-check"></i></span>
                     {{#str}}manage_heading, mod_aiactivities{{/str}}
                 </h3>
                 <div class="ala-manage-actions">
                     {{#voiceoverenabled}}
-                        <button type="button" id="ala-regen-audio-btn" class="ala-btn ala-btn-outline">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                        <button type="button" id="ala-regen-audio-btn" class="mds-btn btn btn-secondary mds-btn--size-md ala-btn ala-btn-outline" {{#paused}}disabled{{/paused}}>
+                            <i class="fa-solid fa-microphone" aria-hidden="true"></i>
                             {{#str}}regenerate_audio_btn, mod_aiactivities{{/str}}
                         </button>
                     {{/voiceoverenabled}}
-                    <button type="button" id="ala-regenerate-btn" class="ala-btn ala-btn-outline">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                    <button type="button" id="ala-regenerate-btn" class="mds-btn btn btn-secondary mds-btn--size-md ala-btn ala-btn-outline" {{#paused}}disabled{{/paused}}>
+                        <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
                         {{#str}}regenerate_btn, mod_aiactivities{{/str}}
                     </button>
                 </div>
@@ -246,10 +400,10 @@
             <div id="ala-activities-preview" class="ala-activities-preview"></div>
         </div>
 
-        <div id="ala-teacher-preview" class="ala-card" style="display:none;">
+        <div id="ala-teacher-preview" class="ala-card lx-card" style="display:none;">
             <div class="ala-manage-header">
-                <button type="button" id="ala-preview-back-btn" class="ala-btn ala-btn-outline">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                <button type="button" id="ala-preview-back-btn" class="mds-btn btn btn-secondary mds-btn--size-md ala-btn ala-btn-outline">
+                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
                     {{#str}}back_to_activities, mod_aiactivities{{/str}}
                 </button>
                 <span id="ala-preview-label" class="ala-preview-label"></span>
@@ -258,10 +412,10 @@
             <div id="ala-preview-feedback" class="ala-player-feedback ala-feedback-hidden" role="status" aria-live="polite"></div>
         </div>
 
-        <div id="ala-teacher-edit" class="ala-card" style="display:none;">
+        <div id="ala-teacher-edit" class="ala-card lx-card" style="display:none;">
             <div class="ala-manage-header">
-                <button type="button" id="ala-edit-back-btn" class="ala-btn ala-btn-outline">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                <button type="button" id="ala-edit-back-btn" class="mds-btn btn btn-secondary mds-btn--size-md ala-btn ala-btn-outline">
+                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
                     {{#str}}back_to_activities, mod_aiactivities{{/str}}
                 </button>
                 <span id="ala-edit-label" class="ala-preview-label"></span>

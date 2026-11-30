@@ -113,5 +113,43 @@ function xmldb_aiactivities_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026102300, 'aiactivities');
     }
 
+    if ($oldversion < 2026112800) {
+        // Release 1.13.0 (responsible AI, EU AI Act): a generated set can wait for a teacher to check it
+        // before learners see it. Every existing set is already live, so it stays released.
+        $table = new xmldb_table('aiactivities');
+        $fields = [
+            new xmldb_field('reviewstatus', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '1', 'activitytypes'),
+            new xmldb_field('reviewedby', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'reviewstatus'),
+            new xmldb_field('timereviewed', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'reviewedby'),
+            new xmldb_field('timegenerated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'timereviewed'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        upgrade_mod_savepoint(true, 2026112800, 'aiactivities');
+    }
+
+    if ($oldversion < 2026113000) {
+        // Release 1.13.0: oversight measures for the current set (EU AI Act, Articles 14 and 26(5)).
+        $table = new xmldb_table('aiactivities');
+        $fields = [
+            new xmldb_field('generatedcount', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'timegenerated'),
+            new xmldb_field('editcount', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'generatedcount'),
+            new xmldb_field('removecount', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'editcount'),
+            new xmldb_field('previewedcount', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'removecount'),
+            new xmldb_field('reviewseconds', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'previewedcount'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        upgrade_mod_savepoint(true, 2026113000, 'aiactivities');
+    }
+
     return true;
 }
