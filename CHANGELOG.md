@@ -2,6 +2,13 @@
 
 All notable changes to this plugin will be documented in this file.
 
+## [1.13.1] - 2026-12-01
+
+Follows 1.11.3 and includes 1.13.0 (not yet published).
+
+### Added
+- AI Course Builder: when the course has "Pictures and voiceover", each lesson's set is read aloud with the activity form's default voice, and priced at three credits an activity instead of two, as on the activity's own form. With it switched off, sets stay silent at two credits.
+
 ## [1.13.0] - 2026-11-30
 
 Follows 1.11.3, the release clients have now, and includes 1.12.0 (built but never published). The upgrade adds

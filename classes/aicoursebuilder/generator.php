@@ -37,7 +37,19 @@ class generator {
      * @return int
      */
     public static function native_estimate(array $brief): int {
-        return self::activity_count($brief) * 2;
+        // Two credits an activity, three when it is read aloud (as on the activity's own form).
+        return self::activity_count($brief) * (self::voiceover($brief) ? 3 : 2);
+    }
+
+    /**
+     * Whether the teacher chose pictures and voiceover in AI Course Builder (on unless switched off).
+     *
+     * @param array $brief The lesson brief from AI Course Builder.
+     * @return bool
+     */
+    public static function voiceover(array $brief): bool {
+        $program = is_array($brief['program'] ?? null) ? $brief['program'] : [];
+        return !array_key_exists('media', $program) || !empty($program['media']);
     }
 
     /**
@@ -63,6 +75,7 @@ class generator {
      * @return string The job id.
      */
     public static function native_generate(int $cmid, array $brief): string {
+        global $DB;
         self::load_native_helpers();
         if (\mod_aiactivities\local\responsible_ai::is_paused()) {
             throw new \moodle_exception('error_ai_paused', 'mod_aiactivities');
@@ -85,7 +98,7 @@ class generator {
             'language' => clean_param((string)($program['language'] ?? 'en-AU'), PARAM_TEXT),
             'activityCount' => self::activity_count($brief),
             'route' => ($program['framework'] ?? 'vet') === 'vet' ? 'vet' : 'general',
-            'voiceoverEnabled' => false,
+            'voiceoverEnabled' => self::voiceover($brief),
         ];
         // Session length, for the service's activity-duration guidance. Only sent when known: the service
         // refuses a length below one minute, which failed every lesson without one.
@@ -93,9 +106,21 @@ class generator {
         if ($minutes > 0) {
             $payload['sessionMinutes'] = min(1440, $minutes);
         }
+        if (self::voiceover($brief)) {
+            // The activity form's default voice.
+            $payload['voiceGender'] = 'female';
+            $payload['voiceId'] = 'Zephyr';
+        }
+        // Remember the voice, so the saved set plays it like a set made on the activity's form.
+        $cm = get_coursemodule_from_id('aiactivities', $cmid, 0, false, MUST_EXIST);
+        $voice = (object)['id' => (int)$cm->instance, 'voiceoverenabled' => self::voiceover($brief) ? 1 : 0];
+        if (self::voiceover($brief)) {
+            $voice->voicegender = 'female';
+            $voice->voiceid = 'Zephyr';
+        }
+        $DB->update_record('aiactivities', $voice);
         if ($ownai) {
             // Written on the site's own AI (Bring your own AI) by a background task.
-            $cm = get_coursemodule_from_id('aiactivities', $cmid, 0, false, MUST_EXIST);
             $started = \mod_aiactivities\byok::start($payload, \context_module::instance($cm->id));
             return clean_param((string)$started['jobId'], PARAM_ALPHANUMEXT);
         }
@@ -189,7 +214,7 @@ class generator {
         $update->activitiesjson = \mod_aiactivities\manifest_storage::compress(json_encode($activities));
         $update->language = $options['language'];
         $update->activitycount = $options['activitycount'];
-        $update->voiceoverenabled = 0;
+        $update->voiceoverenabled = (int)!empty($instance->voiceoverenabled);
         $update->activitytypes = \mod_aiactivities\local\activity_types::ALL;
         $update->timemodified = time();
         // Same responsible AI rule as the teacher flow: a new set waits for a teacher when the site asks for that.
