@@ -32,6 +32,7 @@ require_once($CFG->libdir . '/adminlib.php');
 
 use mod_aiactivities\local\responsible_ai;
 
+require_login();
 admin_externalpage_setup('mod_aiactivities_responsibleai');
 
 $download = optional_param('download', '', PARAM_ALPHA);
