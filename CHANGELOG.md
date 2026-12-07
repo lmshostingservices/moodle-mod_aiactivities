@@ -2,6 +2,12 @@
 
 All notable changes to this plugin will be documented in this file.
 
+## [1.13.2] - 2026-12-07
+
+### Changed
+- Code-quality release: passes Moodle's plugin checks (the JavaScript build now ships its source maps, as Moodle's
+  checker expects). No changes to features or settings.
+
 ## [1.13.1] - 2026-12-01
 
 Follows 1.11.3 and includes 1.13.0 (not yet published).
