@@ -73,6 +73,102 @@ class engine {
     public static $aicall = null;
     /** @var callable fn(string $text, array $voice): string audio bytes. Voice: languageCode, name, id. */
     public static $tts = null;
+    /** @var callable|null fn(string $path, array $body): ?array, a POST to the LMS Labs quiz engine (tests replace it). */
+    public static $enginecall = null;
+
+    /**
+     * The English name of a language code the plugin offers.
+     *
+     * @param string $code For example en-AU.
+     * @return string For example Australian English.
+     */
+    public static function language_name(string $code): string {
+        return self::LANGUAGES[$code] ?? $code;
+    }
+
+    /**
+     * Writes a set in the 2.0 format on the site's own AI, with the LMS Labs quiz engine's prompt and rules.
+     *
+     * The engine (the one scormquiz.app runs) builds the prompt for a JSON-mode provider and checks the answer,
+     * so a set written on the site's own AI follows exactly the rules of one written on LMS Labs credits. It
+     * spends nothing; only the writing itself runs on the site's key.
+     *
+     * @param array $body The generate request, with the engine request in 'engine'.
+     * @return array The route's answer: ok, activities, creditsUsed.
+     * @throws http_error When the set cannot be written.
+     */
+    public static function generate_quiz(array $body): array {
+        $req = $body['engine'] ?? null;
+        if (!is_array($req) || empty($req['sourceText'])) {
+            throw new http_error(400, 'Validation error: engine');
+        }
+        $post = self::$enginecall ?? [self::class, 'engine_post'];
+        $picked = ($req['typeMode'] ?? '') === 'pick' ? (array)($req['types'] ?? []) : (array)($req['extras'] ?? []);
+        $extras = array_values(array_intersect($picked, ['flashcards']));
+        $count = max(1, (int)($req['numQuestions'] ?? 5));
+
+        $prompt = $post('/api/engine/v1/prompt', $req);
+        if (!is_array($prompt) || empty($prompt['system']) || empty($prompt['user'])) {
+            $error = $prompt['error'] ?? 'The LMS Labs quiz engine could not be reached. Please try again.';
+            throw new http_error(502, (string)$error);
+        }
+        $options = ['maxtokens' => min(64000, max(8000, $count * 1600)), 'json' => true, 'temperature' => 0.7];
+        $answer = (self::$aicall)((string)$prompt['system'], (string)$prompt['user'], $options);
+        $checked = $post('/api/engine/v1/check', ['answer' => $answer, 'extras' => $extras]);
+        $quiz = is_array($checked) ? ($checked['quiz'] ?? null) : null;
+        $problems = is_array($checked) ? (array)($checked['problems'] ?? []) : [];
+
+        if ($problems && (!$quiz || count($quiz['questions'] ?? []) < $count)) {
+            // One repair round, as the engine does for its own writing.
+            $repair = (string)$prompt['user'] . "\n\nYour previous answer:\n" . (string)$answer . "\n\n" .
+                (string)($prompt['repairIntro'] ?? 'Fix these problems and return the complete quiz again as one JSON object:') .
+                "\n" . implode("\n", array_map('strval', $problems));
+            try {
+                $again = (self::$aicall)((string)$prompt['system'], $repair, $options);
+                $second = $post('/api/engine/v1/check', ['answer' => $again, 'extras' => $extras]);
+                $better = is_array($second) ? ($second['quiz'] ?? null) : null;
+                if ($better && count($better['questions'] ?? []) >= count($quiz['questions'] ?? [])) {
+                    $quiz = $better;
+                }
+            } catch (\Throwable $e) {
+                if (!$quiz) {
+                    throw $e;
+                }
+            }
+        }
+        if (!$quiz || empty($quiz['questions']) || !is_array($quiz['questions'])) {
+            throw new http_error(500, 'The generated activities were not in the expected format. Please try again.');
+        }
+        $activities = array_values($quiz['questions']);
+        if (!empty($body['voiceoverEnabled'])) {
+            $activities = self::narrate($activities, $body['language'] ?? 'en-AU', ($body['voiceId'] ?? '') ?: 'Zephyr');
+        }
+        return ['ok' => true, 'activities' => $activities, 'creditsUsed' => 0, 'remainingCredits' => 'unlimited'];
+    }
+
+    /**
+     * POST to the LMS Labs quiz engine.
+     *
+     * @param string $path For example /api/engine/v1/prompt.
+     * @param array $body
+     * @return array|null The decoded answer.
+     */
+    protected static function engine_post(string $path, array $body): ?array {
+        global $CFG;
+        require_once($CFG->libdir . '/filelib.php');
+        $base = rtrim(trim((string)get_config('mod_aiactivities', 'engineurl')) ?: 'https://scormquiz.app', '/');
+        $curl = new \curl();
+        $curl->setopt([
+            'CURLOPT_TIMEOUT' => 60,
+            'CURLOPT_CONNECTTIMEOUT' => 15,
+            'CURLOPT_SSL_VERIFYPEER' => true,
+            'CURLOPT_SSL_VERIFYHOST' => 2,
+            'CURLOPT_FOLLOWLOCATION' => false,
+        ]);
+        $curl->setHeader(['Content-Type: application/json']);
+        $decoded = json_decode((string)$curl->post($base . $path, json_encode($body)), true);
+        return is_array($decoded) ? $decoded : null;
+    }
 
     /**
      * POST /api/generate-aiactivities.
@@ -82,6 +178,9 @@ class engine {
      * @throws http_error When the route answers with an error status.
      */
     public static function generate($body): array {
+        if (is_array($body) && ($body['format'] ?? '') === 'quiz') {
+            return self::generate_quiz($body);
+        }
         $v = self::validate(is_array($body) ? $body : []);
         if (is_string($v)) {
             throw new http_error(400, 'Validation error: ' . $v);
@@ -654,6 +753,10 @@ SCENARIO WORKER LEVEL: Every character in the scenarios must be at the "' . self
         $isobject = is_array($act) && !array_is_list($act);
         $q = $isobject ? ($act['question'] ?? null) : null;
         $t = $isobject ? ($act['title'] ?? null) : null;
+        if ($isobject && !self::js_truthy($q) && array_key_exists('prompt', $act)) {
+            // The 2.0 format: the question, and for true or false its statement.
+            $q = \mod_aiactivities\local\quiz_format::narration_text($act);
+        }
         $text = self::js_truthy($q) ? $q : (self::js_truthy($t) ? $t : '');
         if (!is_string($text)) {
             throw new http_error(500, $error);

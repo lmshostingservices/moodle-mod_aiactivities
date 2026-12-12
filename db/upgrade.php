@@ -29,7 +29,7 @@
  * @return bool True on success.
  */
 function xmldb_aiactivities_upgrade($oldversion) {
-    global $DB;
+    global $CFG, $DB;
 
     $dbman = $DB->get_manager();
 
@@ -149,6 +149,43 @@ function xmldb_aiactivities_upgrade($oldversion) {
         }
 
         upgrade_mod_savepoint(true, 2026113000, 'aiactivities');
+    }
+
+    if ($oldversion < 2026121200) {
+        // Release 2.0.0: the LMS Labs player. A teacher's player settings (flow, hints, sounds and so on).
+        $table = new xmldb_table('aiactivities');
+        $field = new xmldb_field('playersettings', XMLDB_TYPE_TEXT, null, null, null, null, null, 'reviewseconds');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_mod_savepoint(true, 2026121200, 'aiactivities');
+    }
+
+    if ($oldversion < 2026121201) {
+        // Release 2.0.0: every set moves to the player's format (eight types become their closest player type;
+        // Flashcards stay Flashcards), and a stored type choice keeps its meaning. Learners part way through a
+        // set start it again in the new player; anyone who had finished it stays complete.
+        require_once($CFG->dirroot . '/mod/aiactivities/lib.php');
+        $instances = $DB->get_recordset('aiactivities', null, 'id', 'id, activitiesjson, activitytypes');
+        foreach ($instances as $instance) {
+            $update = (object)['id' => $instance->id];
+            if (!empty($instance->activitiesjson)) {
+                $decoded = json_decode((string)\mod_aiactivities\manifest_storage::decompress($instance->activitiesjson), true);
+                if (is_array($decoded)) {
+                    $update->activitiesjson = \mod_aiactivities\manifest_storage::compress(
+                        json_encode(\mod_aiactivities\local\quiz_format::normalise($decoded))
+                    );
+                }
+            }
+            $types = \mod_aiactivities\local\activity_types::parse((string)$instance->activitytypes);
+            $update->activitytypes = \mod_aiactivities\local\activity_types::to_stored_value($types);
+            $DB->update_record('aiactivities', $update);
+        }
+        $instances->close();
+        $DB->set_field('aiactivities_attempts', 'progressjson', '', ['status' => 0]);
+        $DB->set_field('aiactivities_attempts', 'currentactivity', 0, ['status' => 0]);
+        $DB->set_field('aiactivities_attempts', 'completedcount', 0, ['status' => 0]);
+        upgrade_mod_savepoint(true, 2026121201, 'aiactivities');
     }
 
     return true;

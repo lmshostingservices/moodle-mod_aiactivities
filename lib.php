@@ -461,7 +461,288 @@ function aiactivities_get_js_string_map(): array {
         'js_review_released', 'js_review_release_failed',
         'js_cb_clear', 'js_cb_noresults', 'js_cb_remove', 'js_cb_results', 'js_cb_showoptions',
         'js_review_partial_keep', 'js_review_partial_message', 'js_review_partial_release', 'js_review_partial_title',
+        'js_edit_saved', 'js_preview_learner',
     ];
 
     return $shared + array_combine($samename, $samename);
+}
+
+/**
+ * The set of an instance in the current format (converted from 1.x if needed).
+ *
+ * @param stdClass $instance The aiactivities record.
+ * @return array The questions, possibly empty.
+ */
+function aiactivities_get_set(stdClass $instance): array {
+    if (empty($instance->activitiesjson)) {
+        return [];
+    }
+    $decoded = json_decode((string)\mod_aiactivities\manifest_storage::decompress($instance->activitiesjson), true);
+    return \mod_aiactivities\local\quiz_format::normalise($decoded);
+}
+
+/**
+ * Stores a set, compressed.
+ *
+ * @param int $instanceid The aiactivities id.
+ * @param array $questions The questions.
+ * @return void
+ */
+function aiactivities_store_set(int $instanceid, array $questions): void {
+    global $DB;
+    $DB->update_record('aiactivities', (object)[
+        'id' => $instanceid,
+        'activitiesjson' => \mod_aiactivities\manifest_storage::compress(json_encode(array_values($questions))),
+        'timemodified' => time(),
+    ]);
+}
+
+/**
+ * Whether decoded attempt progress is the 2.0 player's saved state (rather than the 1.x position map).
+ *
+ * @param mixed $progress The decoded progressjson.
+ * @return bool
+ */
+function aiactivities_is_player_state($progress): bool {
+    return is_array($progress) && ($progress['v'] ?? null) === 1 && isset($progress['order']) && is_array($progress['order']);
+}
+
+/**
+ * The saved player state to hand back to the player, or an empty string to start afresh.
+ *
+ * @param string $progressjson The attempt's progressjson.
+ * @return string JSON, or ''.
+ */
+function aiactivities_player_state(string $progressjson): string {
+    return aiactivities_is_player_state(json_decode($progressjson, true)) ? $progressjson : '';
+}
+
+/**
+ * The user's attempt on an instance: the finished one, the one in progress, or a new one.
+ *
+ * @param stdClass $instance The aiactivities record.
+ * @param int $userid The learner.
+ * @param int $total The number of activities in the set.
+ * @return stdClass The attempt record.
+ */
+function aiactivities_get_attempt(stdClass $instance, int $userid, int $total): stdClass {
+    global $DB;
+    $attempts = $DB->get_records(
+        'aiactivities_attempts',
+        ['aiactivitiesid' => $instance->id, 'userid' => $userid],
+        'status DESC, timemodified DESC',
+        '*',
+        0,
+        1
+    );
+    if ($attempts) {
+        return reset($attempts);
+    }
+    $now = time();
+    $attempt = (object)[
+        'aiactivitiesid' => $instance->id,
+        'userid' => $userid,
+        'progressjson' => '',
+        'currentactivity' => 0,
+        'completedcount' => 0,
+        'totalcount' => $total,
+        'score' => 0,
+        'status' => 0,
+        'timecreated' => $now,
+        'timemodified' => $now,
+    ];
+    $attempt->id = $DB->insert_record('aiactivities_attempts', $attempt);
+    return $attempt;
+}
+
+/**
+ * The player settings a teacher can choose, with their defaults.
+ *
+ * @return array name => default.
+ */
+function aiactivities_player_setting_defaults(): array {
+    return [
+        'flow' => 'must_be_correct',
+        'attempts' => 0,
+        'passMark' => 80,
+        'timeLimitMinutes' => 0,
+        'shuffleQuestions' => false,
+        'shuffleAnswers' => true,
+        'showCorrectAnswers' => true,
+        'hints' => true,
+        'certificate' => false,
+        'sounds' => 'modern',
+        'fullscreenButton' => true,
+        'showCredit' => false,
+        'theme' => 'auto',
+        'lessonMenu' => true,
+    ];
+}
+
+/**
+ * The instance's player settings, each checked against its allowed values.
+ *
+ * @param stdClass $instance The aiactivities record.
+ * @return array The settings.
+ */
+function aiactivities_player_settings(stdClass $instance): array {
+    $defaults = aiactivities_player_setting_defaults();
+    $stored = json_decode((string)($instance->playersettings ?? ''), true);
+    $stored = is_array($stored) ? $stored : [];
+    $choices = [
+        'flow' => ['feedback_each', 'must_be_correct', 'review_at_end'],
+        'sounds' => ['modern', 'playful', 'minimal', 'off'],
+        'theme' => ['auto', 'light', 'dark'],
+    ];
+    $out = [];
+    foreach ($defaults as $key => $default) {
+        $value = $stored[$key] ?? $default;
+        if (isset($choices[$key])) {
+            $out[$key] = in_array($value, $choices[$key], true) ? $value : $default;
+        } else if (is_bool($default)) {
+            $out[$key] = (bool)$value;
+        } else {
+            $out[$key] = max(0, min($key === 'passMark' ? 100 : 600, (int)$value));
+        }
+    }
+    return $out;
+}
+
+/**
+ * The quiz document the player boots from.
+ *
+ * @param stdClass $instance The aiactivities record.
+ * @param array $questions The set.
+ * @param context_module $context The module context.
+ * @return array
+ */
+function aiactivities_player_quiz(stdClass $instance, array $questions, context_module $context): array {
+    $settings = aiactivities_player_settings($instance);
+    $intro = trim(html_to_text(format_module_intro('aiactivities', $instance, $context->instanceid, false), 0, false));
+    return [
+        'id' => 'aiactivities-' . $instance->id,
+        'version' => 1,
+        'createdAt' => date('c', (int)($instance->timegenerated ?: $instance->timemodified)),
+        'language' => (string)$instance->language,
+        'title' => format_string($instance->name, true, ['context' => $context]),
+        'description' => $intro !== '' ? core_text::substr($intro, 0, 400) : get_string('player_description', 'mod_aiactivities'),
+        'mapping' => null,
+        'settings' => $settings,
+        'branding' => ['orgName' => '', 'logoDataUrl' => null, 'primary' => '#0f6cbf', 'accent' => '#f0ad4e'],
+        'questions' => array_values($questions),
+        'narration' => !empty($instance->voiceoverenabled) ? ['voice' => (string)$instance->voiceid, 'autoplay' => true] : null,
+    ];
+}
+
+
+/**
+ * The request for the LMS Labs quiz engine, from the generation form's options.
+ *
+ * @param string $content The learning content.
+ * @param array $options language, activitycount, activitytypes, scenariomode, scenario.
+ * @return array The engine request (see scormquiz-app src/server/engine.ts).
+ */
+function aiactivities_engine_request(string $content, array $options): array {
+    $types = array_values((array)($options['activitytypes'] ?? \mod_aiactivities\local\activity_types::all()));
+    $restricted = \mod_aiactivities\local\activity_types::is_restricted($types);
+    $scenario = !empty($options['scenariomode']);
+    $sc = (array)($options['scenario'] ?? []);
+    $industry = trim(implode(', ', array_filter([
+        trim((string)($sc['scenarioIndustry'] ?? '')),
+        trim((string)($sc['scenarioSector'] ?? '')),
+        trim((string)($sc['scenarioCountry'] ?? '')) !== '' ? 'in ' . trim((string)$sc['scenarioCountry']) : '',
+    ])));
+    $job = trim(implode(', ', array_filter([
+        trim((string)($sc['scenarioJobRoles'] ?? '')),
+        trim((string)($sc['scenarioWorkerLevel'] ?? '')) !== '' ? 'at ' . trim((string)$sc['scenarioWorkerLevel']) . ' level' : '',
+    ])));
+    $language = (string)($options['language'] ?? 'en-AU');
+    return [
+        'sourceText' => $content,
+        'numQuestions' => max(1, min(40, (int)($options['activitycount'] ?? 5))),
+        'typeMode' => $restricted ? 'pick' : 'ai',
+        'types' => $restricted ? $types : [],
+        'extras' => \mod_aiactivities\local\activity_types::EXTRAS,
+        'styles' => $scenario
+            ? [
+                ['style' => 'scenario', 'weight' => 70],
+                ['style' => 'explanation', 'weight' => 15],
+                ['style' => 'definition', 'weight' => 15],
+            ]
+            : [
+                ['style' => 'definition', 'weight' => 35],
+                ['style' => 'explanation', 'weight' => 35],
+                ['style' => 'scenario', 'weight' => 30],
+            ],
+        'industry' => $scenario ? core_text::substr($industry, 0, 400) : '',
+        'jobTitle' => $scenario ? core_text::substr($job, 0, 400) : '',
+        'difficulty' => 'mixed',
+        'language' => \mod_aiactivities\local\byok\engine::language_name($language),
+        'mapping' => '',
+    ];
+}
+
+/**
+ * The set as the narration routes expect it: each question's text to read in "question".
+ *
+ * The LMS Labs narration route reads an activity's question (or title). A 2.0 question keeps its text in
+ * "prompt", so it is copied across for the request; the narration that comes back is merged by position.
+ *
+ * @param array $activities The set.
+ * @return array The set to send.
+ */
+function aiactivities_for_narration(array $activities): array {
+    foreach ($activities as $i => $q) {
+        if (is_array($q) && array_key_exists('prompt', $q) && empty($q['question'])) {
+            $activities[$i]['question'] = \mod_aiactivities\local\quiz_format::narration_text($q);
+            unset($activities[$i]['audioData']);
+        }
+    }
+    return array_values($activities);
+}
+
+/**
+ * Saves the player's state on a learner's attempt, and when asked, finishes or reopens it.
+ *
+ * The attempt is complete once the learner reaches the results screen; its score is the best
+ * first-try percentage reached. Starting again keeps the attempt complete (completion is not
+ * taken away) and keeps the best score.
+ *
+ * @param stdClass $instance The aiactivities record.
+ * @param int $attemptid The attempt.
+ * @param string $state The player state JSON, or '' to leave it unchanged.
+ * @param array|null $finish complete (bool) and score (0-100), or null for a plain save.
+ * @return array ok, or ok false and error.
+ */
+function aiactivities_save_player_state(stdClass $instance, int $attemptid, string $state, ?array $finish): array {
+    global $DB, $USER;
+    $attempt = $DB->get_record(
+        'aiactivities_attempts',
+        ['id' => $attemptid, 'aiactivitiesid' => $instance->id, 'userid' => $USER->id]
+    );
+    if (!$attempt) {
+        return ['ok' => false, 'error' => get_string('invalidattempt', 'mod_aiactivities')];
+    }
+    if ($state !== '') {
+        $decoded = json_decode($state, true);
+        if (!aiactivities_is_player_state($decoded) || strlen($state) > 500000) {
+            return ['ok' => false, 'error' => get_string('error_invalid_progress', 'mod_aiactivities')];
+        }
+        $total = count(aiactivities_get_set($instance));
+        $results = is_array($decoded['results'] ?? null) ? $decoded['results'] : [];
+        $attempt->progressjson = $state;
+        $attempt->totalcount = $total;
+        $attempt->completedcount = min($total, count($results));
+        $attempt->currentactivity = aiactivities_clamp_index((int)($decoded['idx'] ?? 0), $total);
+    }
+    if ($finish !== null) {
+        if (!empty($finish['complete'])) {
+            $attempt->status = 1;
+            $attempt->score = max((float)$attempt->score, max(0.0, min(100.0, (float)$finish['score'])));
+            $attempt->completedcount = $attempt->totalcount;
+        }
+    }
+    $attempt->timemodified = time();
+    $DB->update_record('aiactivities_attempts', $attempt);
+    return ['ok' => true];
 }

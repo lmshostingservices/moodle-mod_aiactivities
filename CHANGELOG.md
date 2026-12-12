@@ -2,6 +2,48 @@
 
 All notable changes to this plugin will be documented in this file.
 
+## [2.0.0] - 2026-12-12
+
+Follows 1.13.2. A major release: learners get the LMS Labs player (the one scormquiz.app packages use) with
+twenty activity types plus Flashcards and a lesson menu on the left. **What you need to do:** nothing to keep
+working. Existing sets are converted on upgrade. Learners who were part way through a set start it again in the
+new player; anyone who had finished it stays complete. The LMS Labs service must be on its matching release for
+new sets to use all 21 types (until then new sets still arrive in the old eight types and are converted).
+
+### Added
+- **The LMS Labs player** for learners, in a frame that fills the page: a lesson menu on the left (contents with
+  type badges, progress ring, course name), progress dots, streaks, sounds, hints, feedback with the source quote,
+  a results screen with score ring and review, and full screen. Answers are saved as learners go and resume on
+  any device.
+- **21 activity types**: single answer, multiple answer, image cards, true or false, multiple true or false,
+  matching, category sort, ordering, fill the gap, drag words into gaps, select the words, dropdown gaps, hotspot,
+  label the diagram, slider, scenario branching, risk matrix, swipe cards, odd one out, spot the mistake, and
+  Flashcards. The type picker on the generation form offers all of them.
+- **Player settings** on the activity form: how learners move through the set (must be correct to move on, the
+  1.x behaviour and the default; feedback after each; or answer all, then review), pass mark, attempts, time
+  limit, shuffling, correct answers, hints, certificate, lesson menu, full screen, sounds and theme.
+- **Activity editor for every type** (check before release): wording, options and correct answers, pairs,
+  categories, steps, gaps, labels, slider values and feedback, with a live learner preview. Edits that could not
+  be marked reliably are refused with the reason. Drawings, pictures and narration stay as generated.
+- **Preview as a learner** button on the activity list, and previews open in the real player.
+- **Learner AI notice switches**: the site setting "Tell learners about AI" now says it applies to every activity;
+  a new site setting lets teachers turn the notice off on their own activity, from the activity's settings. The
+  machine-readable AI marker stays on the page either way.
+- The attempt keeps the learner's best first-try score.
+
+### Changed
+- Sets are written by the LMS Labs quiz engine (the scormquiz.app engine, one Quality Rulebook for both). A site
+  on its own AI key (Bring your own AI) gets the engine's prompt and checks from `https://scormquiz.app`
+  (setting *Quiz engine URL*); no credits are spent there and only the writing runs on the site's key.
+- Completion "Student must finish every activity": complete when the learner reaches the results screen.
+- The 1.x types convert as: card select to single answer, column sort and true/false swipe to swipe cards,
+  category sort to category sort, fill in the blank to drag words, matching, ordering and flashcards unchanged.
+  A teacher's saved type choice keeps its meaning.
+- Backups from 1.x restore in the new format.
+
+### Removed
+- The 1.x learner player (`amd/src/player.js`); the teacher interface is now `mod_aiactivities/teacher`.
+
 ## [1.13.2] - 2026-12-07
 
 ### Changed

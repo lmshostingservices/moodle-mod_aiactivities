@@ -3,10 +3,16 @@
 Turns pasted learning content into a sequence of interactive revision activities that students
 work through on a phone, tablet or desktop.
 
-Eight activity types are generated: Put in order, Sort into categories, Sort into columns,
-Select the correct answer, Match the pairs, Flashcards, True or false, and Fill in the blank.
-Optional scenario mode wraps every activity in a workplace context, and optional AI narration
-reads each activity aloud.
+Twenty-one activity types are generated: single answer, multiple answer, image cards, true or false,
+multiple true or false, matching, category sort, ordering, fill the gap, drag words into gaps, select the
+words, dropdown gaps, hotspot, label the diagram, slider, scenario branching, risk matrix, swipe cards, odd
+one out, spot the mistake and Flashcards. Learners work through them in the LMS Labs player (the player
+scormquiz.app packages use), with a lesson menu on the left. Optional scenario mode wraps every activity
+in a workplace context, and optional AI narration reads each activity aloud.
+
+The player is bundled in `player/` (see `thirdpartylibs.xml`). Its source is in
+`lmshostingservices/scormquiz-app` (`player/`); rebuild it with
+`node scripts/build-moodle-player.mjs --out <this plugin>/player`.
 
 ## Requirements
 
@@ -25,6 +31,10 @@ this plugin sends the following to the generation service configured in the plug
 * the optional scenario settings (country, industry, sector, worker level, job roles);
 * the optional narration settings (whether narration is wanted, and which voice);
 * the site ID and API key that identify the subscription.
+
+A site that writes on its own AI key (Bring your own AI) sends the learning content and the same options to
+the LMS Labs quiz engine (`https://scormquiz.app` by default, setting *Quiz engine URL*) to get the prompt,
+and sends the AI's answer back to have it checked. Nothing is charged there.
 
 **No student data is ever sent.** Student progress is stored only in your Moodle database.
 This is declared through Moodle's Privacy API, and appears in your site's data registry.

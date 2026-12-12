@@ -67,21 +67,6 @@ class renderer extends plugin_renderer_base {
      */
     private const WORKER_LEVELS = ['Worker', 'Supervisor', 'Manager', 'Executive'];
 
-    /**
-     * Font Awesome icon for each activity type on the visual type picker.
-     *
-     * @var string[]
-     */
-    private const TYPE_ICONS = [
-        'cardselect' => 'fa-clone',
-        'truefalseswipe' => 'fa-left-right',
-        'fillinblank' => 'fa-i-cursor',
-        'matching' => 'fa-link',
-        'ordering' => 'fa-arrow-down-1-9',
-        'columnsort' => 'fa-table-columns',
-        'categorysort' => 'fa-layer-group',
-        'flashcards' => 'fa-note-sticky',
-    ];
 
     /**
      * Renders the generation and management interface shown to teachers.
@@ -155,7 +140,7 @@ class renderer extends plugin_renderer_base {
                 'value' => $type,
                 'label' => get_string(\mod_aiactivities\local\activity_types::label_key($type), 'mod_aiactivities'),
                 'description' => get_string('typedesc_' . $type, 'mod_aiactivities'),
-                'icon' => self::TYPE_ICONS[$type] ?? 'fa-shapes',
+                'icon' => \mod_aiactivities\local\activity_types::icon($type),
                 'checked' => in_array($type, $selected, true),
             ];
         }
@@ -164,13 +149,21 @@ class renderer extends plugin_renderer_base {
     }
 
     /**
-     * Renders the activity player shown to students.
+     * Renders the learner's view: the LMS Labs player in a frame (play.php), with the AI marker.
      *
+     * @param \moodle_url $playurl The player page.
+     * @param string $title The activity name, for the frame's title.
      * @param array $notice Context for the AI notice and marker (responsible_ai::notice_context()).
      * @return string HTML.
      */
-    public function render_player(array $notice = []): string {
-        return $this->render_from_template('mod_aiactivities/player', ['notice' => $notice ?: null]);
+    public function render_player_frame(\moodle_url $playurl, string $title, array $notice = []): string {
+        return $this->render_from_template('mod_aiactivities/player_frame', [
+            'src' => $playurl->out(false),
+            'title' => $title,
+            'notice' => $notice ?: null,
+            'reviewed' => !empty($notice['reviewed']),
+            'narrated' => !empty($notice['narrated']),
+        ]);
     }
 
     /**

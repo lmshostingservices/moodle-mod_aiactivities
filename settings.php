@@ -53,6 +53,14 @@ if ($hassiteconfig) {
     ));
 
     $settings->add(new admin_setting_configtext(
+        'mod_aiactivities/engineurl',
+        get_string('engineurl', 'mod_aiactivities'),
+        get_string('engineurl_desc', 'mod_aiactivities'),
+        'https://scormquiz.app',
+        PARAM_URL
+    ));
+
+    $settings->add(new admin_setting_configtext(
         'mod_aiactivities/siteid',
         get_string('siteid', 'mod_aiactivities'),
         get_string('siteid_desc', 'mod_aiactivities') . $fallbacknote,
@@ -90,6 +98,13 @@ if ($hassiteconfig) {
         'mod_aiactivities/learnernotice',
         get_string('learnernotice', 'mod_aiactivities'),
         get_string('learnernotice_desc', 'mod_aiactivities'),
+        1
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'mod_aiactivities/learnernotice_teacheroff',
+        get_string('learnernotice_teacheroff', 'mod_aiactivities'),
+        get_string('learnernotice_teacheroff_desc', 'mod_aiactivities'),
         1
     ));
 

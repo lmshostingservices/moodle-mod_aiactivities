@@ -61,6 +61,34 @@ class responsible_ai {
     }
 
     /**
+     * Whether teachers may turn the learner AI notice off for their own activity.
+     *
+     * @return bool
+     */
+    public static function teacher_may_hide_notice(): bool {
+        $value = get_config('mod_aiactivities', 'learnernotice_teacheroff');
+        return $value === false || $value === null || (string)$value !== '0';
+    }
+
+    /**
+     * Whether learners see the AI notice on this activity: the site's setting, then the teacher's choice
+     * (when the site lets teachers choose). The machine-readable marker is added either way.
+     *
+     * @param \stdClass $instance The aiactivities record.
+     * @return bool
+     */
+    public static function learner_notice_shown(\stdClass $instance): bool {
+        if (!self::learner_notice_enabled()) {
+            return false;
+        }
+        if (!self::teacher_may_hide_notice()) {
+            return true;
+        }
+        $settings = json_decode((string)($instance->playersettings ?? ''), true);
+        return !is_array($settings) || !array_key_exists('aiNotice', $settings) || !empty($settings['aiNotice']);
+    }
+
+    /**
      * Whether an administrator has paused AI generation on this site.
      *
      * @return bool
@@ -397,7 +425,7 @@ class responsible_ai {
         }
 
         return [
-            'show' => self::learner_notice_enabled(),
+            'show' => self::learner_notice_shown($instance),
             'message' => $message,
             'narrated' => $narrated,
             'reviewed' => $reviewer !== '',

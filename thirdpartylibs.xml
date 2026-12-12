@@ -20,4 +20,14 @@
         <repository>https://github.com/notofonts/latin-greek-cyrillic</repository>
         <copyrights><copyright>2022 The Noto Project Authors</copyright></copyrights>
     </library>
+    <library>
+        <location>player</location>
+        <name>LMS Labs learner player</name>
+        <description>The scormquiz.app learner player (question renderers, scoring, lesson menu) with the Flashcards type, the Moodle progress adapter and the activity editor, bundled. Built from lmshostingservices/scormquiz-app (player/, scripts/build-moodle-player.mjs).</description>
+        <version>2.0.0</version>
+        <license>GPL</license>
+        <licenseversion>3.0+</licenseversion>
+        <repository>https://github.com/lmshostingservices/scormquiz-app</repository>
+        <copyrights><copyright>2026 LMS-Labs</copyright></copyrights>
+    </library>
 </libraries>

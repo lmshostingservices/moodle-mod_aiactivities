@@ -290,7 +290,7 @@ final class lib_test extends \advanced_testcase {
     public function test_activity_types_parse_falls_back_to_all(): void {
         $all = \mod_aiactivities\local\activity_types::all();
 
-        $this->assertCount(8, $all);
+        $this->assertCount(21, $all);
         $this->assertSame($all, \mod_aiactivities\local\activity_types::parse(''));
         $this->assertSame($all, \mod_aiactivities\local\activity_types::parse('   '));
         $this->assertSame($all, \mod_aiactivities\local\activity_types::parse('nonsense,alsonotatype'));
@@ -304,10 +304,15 @@ final class lib_test extends \advanced_testcase {
      * @return void
      */
     public function test_activity_types_parse_cleans_the_list(): void {
-        $parsed = \mod_aiactivities\local\activity_types::parse('flashcards, cardselect ,flashcards,bogus');
+        $parsed = \mod_aiactivities\local\activity_types::parse('flashcards, single ,flashcards,bogus');
 
         // Canonical order, deduplicated, with the unknown entry dropped.
-        $this->assertSame(['cardselect', 'flashcards'], $parsed);
+        $this->assertSame(['single', 'flashcards'], $parsed);
+        $this->assertTrue(\mod_aiactivities\local\activity_types::is_restricted($parsed));
+
+        // A 1.x choice keeps its meaning: card select is now single answer, both sorts and true/false swipe.
+        $parsed = \mod_aiactivities\local\activity_types::parse('cardselect,columnsort,truefalseswipe,categorysort');
+        $this->assertSame(['single', 'category_sort', 'swipe'], $parsed);
         $this->assertTrue(\mod_aiactivities\local\activity_types::is_restricted($parsed));
     }
 
@@ -328,8 +333,8 @@ final class lib_test extends \advanced_testcase {
             \mod_aiactivities\local\activity_types::to_stored_value([])
         );
         $this->assertSame(
-            'cardselect,flashcards',
-            \mod_aiactivities\local\activity_types::to_stored_value(['flashcards', 'cardselect'])
+            'single,flashcards',
+            \mod_aiactivities\local\activity_types::to_stored_value(['flashcards', 'single'])
         );
     }
 
@@ -340,7 +345,7 @@ final class lib_test extends \advanced_testcase {
      */
     public function test_activity_types_filter(): void {
         $activities = [
-            ['type' => 'cardselect', 'title' => 'A'],
+            ['type' => 'single', 'title' => 'A'],
             ['type' => 'flashcards', 'title' => 'B'],
             ['type' => 'ordering', 'title' => 'C'],
         ];
@@ -348,7 +353,7 @@ final class lib_test extends \advanced_testcase {
         $all = \mod_aiactivities\local\activity_types::all();
         $this->assertSame($activities, \mod_aiactivities\local\activity_types::filter($activities, $all));
 
-        $kept = \mod_aiactivities\local\activity_types::filter($activities, ['cardselect', 'ordering']);
+        $kept = \mod_aiactivities\local\activity_types::filter($activities, ['single', 'ordering']);
         $this->assertSame(['A', 'C'], array_column($kept, 'title'));
 
         // Keys are re-indexed so the stored manifest stays a JSON array.
@@ -367,7 +372,7 @@ final class lib_test extends \advanced_testcase {
             ['title' => 'C'],
         ];
 
-        $kept = \mod_aiactivities\local\activity_types::filter($activities, ['cardselect']);
+        $kept = \mod_aiactivities\local\activity_types::filter($activities, ['single']);
 
         $this->assertSame(['B', 'C'], array_column($kept, 'title'));
     }
@@ -732,7 +737,7 @@ final class lib_test extends \advanced_testcase {
 
         $this->resetAfterTest();
 
-        $source = file_get_contents($CFG->dirroot . '/mod/aiactivities/amd/src/player.js');
+        $source = file_get_contents($CFG->dirroot . '/mod/aiactivities/amd/src/teacher.js');
         $this->assertNotEmpty($source);
 
         $matches = [];
@@ -751,7 +756,7 @@ final class lib_test extends \advanced_testcase {
             }
         }
 
-        $this->assertSame([], $missing, 'Keys used by player.js but missing from the string map');
+        $this->assertSame([], $missing, 'Keys used by teacher.js but missing from the string map');
     }
 
     /**

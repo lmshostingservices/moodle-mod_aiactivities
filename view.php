@@ -18,7 +18,7 @@
  * Displays a single AI Learning Activities instance.
  *
  * Users with mod/aiactivities:create see the generation and management
- * interface; everybody else sees the activity player.
+ * interface; everybody else sees the LMS Labs player (play.php) in a frame.
  *
  * @package    mod_aiactivities
  * @copyright  2026 LMS-Labs
@@ -49,21 +49,6 @@ $PAGE->set_heading(format_string($course->fullname));
 $PAGE->set_context($context);
 $PAGE->set_pagelayout('incourse');
 
-$nextactivityurl = '';
-$modinfo = get_fast_modinfo($course);
-$cms = $modinfo->get_cms();
-$cmids = array_keys($cms);
-$currentpos = array_search($cm->id, $cmids);
-if ($currentpos !== false) {
-    for ($i = $currentpos + 1; $i < count($cmids); $i++) {
-        $nextcm = $cms[$cmids[$i]];
-        if ($nextcm->uservisible && !$nextcm->is_stealth()) {
-            $nextactivityurl = $nextcm->url ? $nextcm->url->out(false) : '';
-            break;
-        }
-    }
-}
-
 aiactivities_view($instance, $course, $cm, $context);
 
 echo $OUTPUT->header();
@@ -75,48 +60,47 @@ if (($siteid === '' || $apikey === '') && !\mod_aiactivities\byok::uses('text'))
     exit;
 }
 
-$activities = null;
-if (!empty($instance->activitiesjson)) {
-    $decoded = json_decode(\mod_aiactivities\manifest_storage::decompress($instance->activitiesjson), true);
-    if (is_array($decoded) && !empty($decoded)) {
-        $activities = $decoded;
-    }
-}
+$activities = aiactivities_get_set($instance) ?: null;
 $hasactivities = ($activities !== null);
 $released = \mod_aiactivities\local\responsible_ai::is_released($instance);
 
 /** @var \mod_aiactivities\output\renderer $renderer */
 $renderer = $PAGE->get_renderer('mod_aiactivities');
+$playurl = new moodle_url('/mod/aiactivities/play.php', ['id' => $cm->id]);
 
-if ($cancreate) {
-    echo $renderer->render_teacher_interface($instance, $hasactivities);
-} else if ($hasactivities && $released) {
-    $narrated = !empty($instance->voiceoverenabled) && \mod_aiactivities\local\responsible_ai::has_narration($activities);
-    echo $renderer->render_player(\mod_aiactivities\local\responsible_ai::notice_context($instance, $narrated));
-} else if ($hasactivities) {
-    echo $OUTPUT->notification(get_string('awaiting_review_learner', 'mod_aiactivities'), 'info');
-} else {
-    echo $OUTPUT->notification(get_string('no_activities_yet', 'mod_aiactivities'), 'info');
+if (!$cancreate) {
+    // Learners: the LMS Labs player in a frame, under the AI notice.
+    if ($hasactivities && $released) {
+        $narrated = !empty($instance->voiceoverenabled) && \mod_aiactivities\local\responsible_ai::has_narration($activities);
+        echo $renderer->render_player_frame(
+            $playurl,
+            format_string($instance->name),
+            \mod_aiactivities\local\responsible_ai::notice_context($instance, $narrated)
+        );
+        $PAGE->requires->js_call_amd('mod_aiactivities/learner', 'init');
+    } else if ($hasactivities) {
+        echo $OUTPUT->notification(get_string('awaiting_review_learner', 'mod_aiactivities'), 'info');
+    } else {
+        echo $OUTPUT->notification(get_string('no_activities_yet', 'mod_aiactivities'), 'info');
+    }
+    echo $OUTPUT->footer();
+    exit;
 }
 
-// Learners never receive a set a teacher has not released yet.
-$learnerblocked = !$cancreate && !$released;
-if ($learnerblocked) {
-    $hasactivities = false;
-    $activities = null;
-}
+echo $renderer->render_teacher_interface($instance, $hasactivities);
 
 $config = [
     'cmid' => (int)$cm->id,
     'instanceid' => (int)$instance->id,
     'sesskey' => sesskey(),
-    'cancreate' => (bool)$cancreate,
+    'cancreate' => true,
     'hasactivities' => $hasactivities,
     'activitiesjson' => $activities,
     'ajaxurl' => (new moodle_url('/mod/aiactivities/ajax.php'))->out(false),
-    'strings' => aiactivities_get_js_strings($cancreate),
-    'taxonomy' => $cancreate ? \mod_aiactivities\local\taxonomy::get_localised() : [],
-    'nextactivityurl' => $nextactivityurl,
+    'playurl' => $playurl->out(false),
+    'typelabels' => \mod_aiactivities\local\activity_types::labels(),
+    'strings' => aiactivities_get_js_strings(true),
+    'taxonomy' => \mod_aiactivities\local\taxonomy::get_localised(),
     'voiceoverenabled' => !empty($instance->voiceoverenabled),
     'voicegender' => $instance->voicegender ?? 'female',
     'voiceid' => $instance->voiceid ?? 'Zephyr',
@@ -133,6 +117,6 @@ echo html_writer::tag(
     ['type' => 'application/json', 'id' => 'ala-player-config']
 );
 
-$PAGE->requires->js_call_amd('mod_aiactivities/player', 'init');
+$PAGE->requires->js_call_amd('mod_aiactivities/teacher', 'init');
 
 echo $OUTPUT->footer();

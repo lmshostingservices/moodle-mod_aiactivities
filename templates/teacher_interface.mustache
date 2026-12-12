@@ -41,7 +41,7 @@
         "voices": [{"value": "Zephyr", "label": "Zephyr (female)", "selected": true}],
         "voicegenders": [{"value": "female", "label": "Female", "selected": true}],
         "workerlevels": [{"value": "Worker", "label": "Worker"}],
-        "activitytypes": [{"value": "cardselect", "label": "Card select", "description": "Pick the right card", "icon": "fa-clone", "checked": true}],
+        "activitytypes": [{"value": "single", "label": "Single answer", "description": "One correct option from three to five.", "icon": "fa-circle-dot", "checked": true}],
         "paused": false,
         "review": {"awaiting": true, "released": false, "message": "", "required": true}
     }
@@ -385,6 +385,10 @@
                     {{#str}}manage_heading, mod_aiactivities{{/str}}
                 </h3>
                 <div class="ala-manage-actions">
+                    <button type="button" id="ala-preview-learner-btn" class="mds-btn btn btn-primary mds-btn--size-md ala-btn ala-btn-primary">
+                        <i class="fa-solid fa-play" aria-hidden="true"></i>
+                        {{#str}}preview_learner_btn, mod_aiactivities{{/str}}
+                    </button>
                     {{#voiceoverenabled}}
                         <button type="button" id="ala-regen-audio-btn" class="mds-btn btn btn-secondary mds-btn--size-md ala-btn ala-btn-outline" {{#paused}}disabled{{/paused}}>
                             <i class="fa-solid fa-microphone" aria-hidden="true"></i>
@@ -408,8 +412,7 @@
                 </button>
                 <span id="ala-preview-label" class="ala-preview-label"></span>
             </div>
-            <div id="ala-preview-content" class="ala-player-content"></div>
-            <div id="ala-preview-feedback" class="ala-player-feedback ala-feedback-hidden" role="status" aria-live="polite"></div>
+            <div id="ala-preview-content" class="ala-frame-wrap"></div>
         </div>
 
         <div id="ala-teacher-edit" class="ala-card lx-card" style="display:none;">
@@ -420,7 +423,7 @@
                 </button>
                 <span id="ala-edit-label" class="ala-preview-label"></span>
             </div>
-            <div id="ala-edit-content"></div>
+            <div id="ala-edit-content" class="ala-frame-wrap"></div>
         </div>
     {{/hasactivities}}
 </div>

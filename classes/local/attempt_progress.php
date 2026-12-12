@@ -114,6 +114,14 @@ class attempt_progress {
 
         foreach ($attempts as $attempt) {
             $progress = json_decode((string)$attempt->progressjson, true);
+            if (\aiactivities_is_player_state($progress)) {
+                // The 2.0 player keys answers by question id, so nothing moves; only the total changes.
+                $attempt->totalcount = $newtotal;
+                $attempt->timemodified = $now;
+                $DB->update_record('aiactivities_attempts', $attempt);
+                $changed++;
+                continue;
+            }
             if (!is_array($progress)) {
                 $progress = [];
             }

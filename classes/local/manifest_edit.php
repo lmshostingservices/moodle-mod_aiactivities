@@ -69,7 +69,7 @@ class manifest_edit {
         $activity = $activities[$index];
 
         return self::comparable($activity['type'] ?? '') === self::comparable($type)
-            && self::comparable($activity['title'] ?? '') === self::comparable($title);
+            && self::comparable($activity['id'] ?? ($activity['title'] ?? '')) === self::comparable($title);
     }
 
     /**

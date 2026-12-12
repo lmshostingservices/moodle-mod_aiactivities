@@ -48,7 +48,7 @@ require_capability('mod/aiactivities:view', $context);
 
 // Actions that change generated content and are limited to users who may create it.
 $createactions = ['generate', 'generate_async', 'poll_job', 'save_generated', 'savevoicesettings',
-    'regenerateaudio', 'saveactivity', 'deleteactivity', 'restoreactivity', 'getcredits', 'releaseset'];
+    'regenerateaudio', 'saveactivity', 'deleteactivity', 'restoreactivity', 'getcredits', 'releaseset', 'getset'];
 if (in_array($action, $createactions, true)) {
     require_capability('mod/aiactivities:create', $context);
 }
@@ -62,7 +62,7 @@ if (in_array($action, $aiactions, true) && \mod_aiactivities\local\responsible_a
 }
 
 // Learners only work on a set once a teacher has released it.
-$learneractions = ['startattempt', 'saveprogress', 'complete'];
+$learneractions = ['saveprogress', 'finish'];
 if (
     in_array($action, $learneractions, true) && !\mod_aiactivities\local\responsible_ai::is_released($instance)
         && !has_capability('mod/aiactivities:create', $context)
@@ -183,7 +183,8 @@ switch ($action) {
         }
 
         if ($httpcode === 200 && $result && !empty($result['ok']) && !empty($result['activities'])) {
-            [$activities, $typesapplied] = aiactivities_apply_type_filter($result['activities'], $options['activitytypes']);
+            $generated = \mod_aiactivities\local\quiz_format::normalise($result['activities']);
+            [$activities, $typesapplied] = aiactivities_apply_type_filter($generated, $options['activitytypes']);
             aiactivities_store_activities(
                 $instance->id,
                 $activities,
@@ -296,6 +297,11 @@ switch ($action) {
         $content = optional_param('content', '', PARAM_TEXT);
         $options = aiactivities_read_generation_options();
 
+        $activities = \mod_aiactivities\local\quiz_format::normalise($activities);
+        if (!$activities) {
+            echo json_encode(['ok' => false, 'error' => get_string('error_invalid_activities', 'mod_aiactivities')]);
+            break;
+        }
         [$activities, $typesapplied] = aiactivities_apply_type_filter($activities, $options['activitytypes']);
         aiactivities_store_activities(
             $instance->id,
@@ -326,19 +332,16 @@ switch ($action) {
         break;
 
     case 'regenerateaudio':
-        // phpcs:ignore moodle.Commenting.InlineComment.NotCapital -- Verbatim pipeline annotation.
-        $json = required_param('activitiesjson', PARAM_RAW); // pipeline-ignore: PARAM_RAW — JSON, validated below.
-        $activities = json_decode($json, true);
-
-        if (empty($activities) || !is_array($activities)) {
-            echo json_encode(['ok' => false, 'error' => get_string('error_invalid_activities', 'mod_aiactivities')]);
+        // The set as stored, not as the page held it: an edit in another tab must not be undone here.
+        $activities = aiactivities_get_set($instance);
+        if (!$activities) {
+            echo json_encode(['ok' => false, 'error' => get_string('error_no_activities', 'mod_aiactivities')]);
             break;
         }
-
         $payload = [
             'siteId' => $siteid,
             'apiKey' => $apikey,
-            'activities' => $activities,
+            'activities' => aiactivities_for_narration($activities),
             'voiceLanguage' => optional_param('voicelanguage', 'en-AU', PARAM_TEXT),
             'voiceId' => clean_param(optional_param('voiceid', 'Zephyr', PARAM_TEXT), PARAM_TEXT),
         ];
@@ -355,14 +358,19 @@ switch ($action) {
             $httpcode = (int)$curl->info['http_code'];
         }
 
-        if ($httpcode === 200 && $result && !empty($result['ok']) && !empty($result['activities'])) {
-            $update = new stdClass();
-            $update->id = $instance->id;
-            $update->activitiesjson = \mod_aiactivities\manifest_storage::compress(json_encode($result['activities']));
-            $update->timemodified = time();
-            $DB->update_record('aiactivities', $update);
+        if (
+            $httpcode === 200 && $result && !empty($result['ok']) && !empty($result['activities'])
+                && count($result['activities']) === count($activities)
+        ) {
+            // Only the narration is taken from the answer; everything else stays as stored.
+            foreach (array_values($result['activities']) as $i => $narrated) {
+                if (is_array($narrated) && isset($narrated['audioData']) && is_string($narrated['audioData'])) {
+                    $activities[$i]['audioData'] = $narrated['audioData'];
+                }
+            }
+            aiactivities_store_set($instance->id, $activities);
 
-            echo json_encode(['ok' => true, 'activities' => $result['activities']]);
+            echo json_encode(['ok' => true, 'activities' => $activities]);
         } else {
             $failure = [
                 'ok' => false,
@@ -378,8 +386,8 @@ switch ($action) {
         $json = required_param('activityjson', PARAM_RAW); // pipeline-ignore: PARAM_RAW — JSON, validated below.
         $updatedactivity = json_decode($json, true);
 
-        $allactivities = json_decode(\mod_aiactivities\manifest_storage::decompress($instance->activitiesjson), true);
-        if (!is_array($allactivities)) {
+        $allactivities = aiactivities_get_set($instance);
+        if (!$allactivities) {
             echo json_encode(['ok' => false, 'error' => get_string('error_no_activities', 'mod_aiactivities')]);
             break;
         }
@@ -394,22 +402,31 @@ switch ($action) {
             break;
         }
 
-        $allactivities[$activityindex] = $updatedactivity;
+        try {
+            $allactivities[$activityindex] = \mod_aiactivities\local\quiz_format::apply_edit(
+                $allactivities[$activityindex],
+                $updatedactivity
+            );
+        } catch (\moodle_exception $e) {
+            echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+            break;
+        }
 
-        $update = new stdClass();
-        $update->id = $instance->id;
-        $update->activitiesjson = \mod_aiactivities\manifest_storage::compress(json_encode($allactivities));
-        $update->timemodified = time();
-        $DB->update_record('aiactivities', $update);
+        aiactivities_store_set($instance->id, $allactivities);
         \mod_aiactivities\local\responsible_ai::count_change($instance->id, 'editcount');
 
         \mod_aiactivities\event\activity_edited::create([
             'objectid' => $instance->id,
             'context' => $context,
-            'other' => ['position' => $activityindex + 1, 'type' => (string)($updatedactivity['type'] ?? '')],
+            'other' => ['position' => $activityindex + 1, 'type' => (string)$allactivities[$activityindex]['type']],
         ])->trigger();
 
-        echo json_encode(['ok' => true]);
+        echo json_encode(['ok' => true, 'activity' => $allactivities[$activityindex]]);
+        break;
+
+    case 'getset':
+        $set = aiactivities_get_set($instance);
+        echo json_encode(['ok' => true, 'activities' => $set] + aiactivities_review_state($instance->id));
         break;
 
     case 'deleteactivity':
@@ -420,7 +437,7 @@ switch ($action) {
         $expectedtype = optional_param('expectedtype', '', PARAM_TEXT);
         $expectedtitle = optional_param('expectedtitle', '', PARAM_TEXT);
 
-        $allactivities = json_decode(\mod_aiactivities\manifest_storage::decompress($instance->activitiesjson), true);
+        $allactivities = aiactivities_get_set($instance);
         if (!is_array($allactivities) || !$allactivities) {
             echo json_encode(['ok' => false, 'error' => get_string('error_no_activities', 'mod_aiactivities')]);
             break;
@@ -510,10 +527,7 @@ switch ($action) {
             break;
         }
 
-        $allactivities = json_decode(\mod_aiactivities\manifest_storage::decompress($instance->activitiesjson), true);
-        if (!is_array($allactivities)) {
-            $allactivities = [];
-        }
+        $allactivities = aiactivities_get_set($instance);
 
         if (count($allactivities) >= \mod_aiactivities\local\manifest_edit::MAX_ACTIVITIES) {
             echo json_encode(['ok' => false, 'error' => get_string('error_too_many_activities', 'mod_aiactivities')]);
@@ -585,159 +599,30 @@ switch ($action) {
         echo json_encode(['ok' => true] + aiactivities_review_state($instance->id));
         break;
 
-    case 'startattempt':
-        $completedconditions = [
-            'aiactivitiesid' => $instance->id,
-            'userid' => $USER->id,
-            'status' => 1,
-        ];
-        $completed = $DB->get_record('aiactivities_attempts', $completedconditions);
-
-        if ($completed) {
-            $completedresponse = [
-                'ok' => true,
-                'attemptid' => $completed->id,
-                'resumed' => true,
-                'completed' => true,
-                'currentactivity' => 0,
-                'progress' => [],
-            ];
-            echo json_encode($completedresponse);
-            break;
-        }
-
-        $inprogressconditions = [
-            'aiactivitiesid' => $instance->id,
-            'userid' => $USER->id,
-            'status' => 0,
-        ];
-        $inprogress = $DB->get_record('aiactivities_attempts', $inprogressconditions);
-
-        if ($inprogress) {
-            $resumeresponse = [
-                'ok' => true,
-                'attemptid' => $inprogress->id,
-                'resumed' => true,
-                'completed' => false,
-                'currentactivity' => (int)$inprogress->currentactivity,
-                'progress' => json_decode($inprogress->progressjson, true) ?: [],
-            ];
-            echo json_encode($resumeresponse);
-            break;
-        }
-
-        $activities = json_decode(\mod_aiactivities\manifest_storage::decompress($instance->activitiesjson), true);
-
-        $now = time();
-        $attempt = new stdClass();
-        $attempt->aiactivitiesid = $instance->id;
-        $attempt->userid = $USER->id;
-        $attempt->progressjson = '{}';
-        $attempt->currentactivity = 0;
-        $attempt->completedcount = 0;
-        $attempt->totalcount = is_array($activities) ? count($activities) : 0;
-        $attempt->score = 0;
-        $attempt->status = 0;
-        $attempt->timecreated = $now;
-        $attempt->timemodified = $now;
-
-        $newattemptresponse = [
-            'ok' => true,
-            'attemptid' => $DB->insert_record('aiactivities_attempts', $attempt),
-            'resumed' => false,
-            'currentactivity' => 0,
-            'progress' => [],
-        ];
-        echo json_encode($newattemptresponse);
-        break;
-
     case 'saveprogress':
+        // The player's whole state (answers keyed by question id), saved as the learner goes.
         $attemptid = required_param('attemptid', PARAM_INT);
-        $currentactivity = required_param('currentactivity', PARAM_INT);
         // phpcs:ignore moodle.Commenting.InlineComment.NotCapital -- Verbatim pipeline annotation.
-        $progressjson = required_param('progressjson', PARAM_RAW); // pipeline-ignore: PARAM_RAW — JSON, validated.
-        // The client sends its own tally, but the count is recomputed below from
-        // the progress it actually saved, so the two can never drift apart.
-        $completedcount = required_param('completedcount', PARAM_INT);
-        unset($completedcount);
-
-        $attempt = $DB->get_record(
-            'aiactivities_attempts',
-            ['id' => $attemptid, 'aiactivitiesid' => $instance->id, 'userid' => $USER->id]
-        );
-
-        if (!$attempt) {
-            echo json_encode(['ok' => false, 'error' => get_string('invalidattempt', 'mod_aiactivities')]);
-            break;
-        }
-
-        $progress = json_decode($progressjson, true);
-        if (!is_array($progress)) {
-            echo json_encode(['ok' => false, 'error' => get_string('error_invalid_progress', 'mod_aiactivities')]);
-            break;
-        }
-
-        // A page opened before the set was edited still holds the old positions.
-        // Bounding the saved progress to the set as it stands now keeps a stale
-        // page from reporting answers for activities that no longer exist.
-        $storedactivities = json_decode(
-            \mod_aiactivities\manifest_storage::decompress($instance->activitiesjson),
-            true
-        );
-        $total = is_array($storedactivities) ? count($storedactivities) : (int)$attempt->totalcount;
-
-        $bounded = [];
-        foreach ($progress as $position => $done) {
-            $position = (int)$position;
-            if ($position >= 0 && $position < $total) {
-                $bounded[$position] = $done;
-            }
-        }
-        ksort($bounded);
-
-        $completed = 0;
-        foreach ($bounded as $done) {
-            if ($done === true) {
-                $completed++;
-            }
-        }
-
-        $attempt->totalcount = $total;
-        $attempt->currentactivity = aiactivities_clamp_index($currentactivity, $total);
-        $attempt->progressjson = json_encode((object)$bounded);
-        $attempt->completedcount = min($completed, $total);
-        $attempt->timemodified = time();
-
-        $DB->update_record('aiactivities_attempts', $attempt);
-
-        echo json_encode(['ok' => true, 'totalcount' => $total]);
+        $state = required_param('state', PARAM_RAW); // pipeline-ignore: PARAM_RAW — JSON, validated below.
+        echo json_encode(aiactivities_save_player_state($instance, $attemptid, $state, null));
         break;
 
-    case 'complete':
+    case 'finish':
+        // The learner finished the set (complete = 1), or started it again (complete = 0).
         $attemptid = required_param('attemptid', PARAM_INT);
-
-        $attempt = $DB->get_record(
-            'aiactivities_attempts',
-            ['id' => $attemptid, 'aiactivitiesid' => $instance->id, 'userid' => $USER->id]
-        );
-
-        if (!$attempt) {
-            echo json_encode(['ok' => false, 'error' => get_string('invalidattempt', 'mod_aiactivities')]);
-            break;
+        // phpcs:ignore moodle.Commenting.InlineComment.NotCapital -- Verbatim pipeline annotation.
+        $state = optional_param('state', '', PARAM_RAW); // pipeline-ignore: PARAM_RAW — JSON, validated below.
+        $result = aiactivities_save_player_state($instance, $attemptid, $state, [
+            'complete' => optional_param('complete', 0, PARAM_BOOL),
+            'score' => optional_param('score', 0, PARAM_FLOAT),
+        ]);
+        if (!empty($result['ok'])) {
+            $completion = new completion_info($course);
+            if ($completion->is_enabled($cm)) {
+                $completion->update_state($cm, COMPLETION_UNKNOWN, $USER->id);
+            }
         }
-
-        $attempt->status = 1;
-        $attempt->score = 100;
-        $attempt->completedcount = $attempt->totalcount;
-        $attempt->timemodified = time();
-        $DB->update_record('aiactivities_attempts', $attempt);
-
-        $completion = new completion_info($course);
-        if ($completion->is_enabled($cm)) {
-            $completion->update_state($cm, COMPLETION_UNKNOWN, $USER->id);
-        }
-
-        echo json_encode(['ok' => true, 'completed' => true]);
+        echo json_encode($result);
         break;
 
     default:
@@ -791,6 +676,9 @@ function aiactivities_build_generation_payload(
         'content' => $content,
         'language' => $options['language'],
         'activityCount' => $options['activitycount'],
+        // From 2.0 the set is written by the LMS Labs quiz engine (the one scormquiz.app runs), in its format.
+        'format' => 'quiz',
+        'engine' => aiactivities_engine_request($content, $options),
     ];
 
     // Only sent when the teacher excluded something, so an unrestricted set keeps

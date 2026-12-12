@@ -111,6 +111,15 @@ class generator {
             $payload['voiceGender'] = 'female';
             $payload['voiceId'] = 'Zephyr';
         }
+        // From 2.0 the set is written by the LMS Labs quiz engine, in the player's format, with every type.
+        $payload['format'] = 'quiz';
+        $payload['engine'] = \aiactivities_engine_request((string)$payload['content'], [
+            'language' => $payload['language'],
+            'activitycount' => $payload['activityCount'],
+            'activitytypes' => \mod_aiactivities\local\activity_types::all(),
+            'scenariomode' => false,
+            'scenario' => [],
+        ]);
         // Remember the voice, so the saved set plays it like a set made on the activity's form.
         $cm = get_coursemodule_from_id('aiactivities', $cmid, 0, false, MUST_EXIST);
         $voice = (object)['id' => (int)$cm->instance, 'voiceoverenabled' => self::voiceover($brief) ? 1 : 0];
@@ -197,8 +206,8 @@ class generator {
         if (($payload['status'] ?? '') !== 'done') {
             return ['status' => 'running', 'retryable' => false];
         }
-        $activities = $payload['result']['activities'] ?? null;
-        if (!is_array($activities) || !$activities) {
+        $activities = \mod_aiactivities\local\quiz_format::normalise($payload['result']['activities'] ?? null);
+        if (!$activities) {
             return ['status' => 'failed', 'retryable' => false, 'error' => 'Learning Activities completed without activity data.'];
         }
         $cm = get_coursemodule_from_id('aiactivities', $cmid, 0, false, MUST_EXIST);

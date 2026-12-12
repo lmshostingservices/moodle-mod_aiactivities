@@ -25,6 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->dirroot . '/course/moodleform_mod.php');
+require_once($CFG->dirroot . '/mod/aiactivities/lib.php');
 
 /**
  * Defines the module settings form.
@@ -51,6 +52,52 @@ class mod_aiactivities_mod_form extends moodleform_mod {
         $mform->addRule('name', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
 
         $this->standard_intro_elements();
+
+        // How the LMS Labs player behaves for learners.
+        $mform->addElement('header', 'playerhdr', get_string('player_settings', 'mod_aiactivities'));
+        $mform->addElement('select', 'ps_flow', get_string('ps_flow', 'mod_aiactivities'), [
+            'must_be_correct' => get_string('ps_flow_must_be_correct', 'mod_aiactivities'),
+            'feedback_each' => get_string('ps_flow_feedback_each', 'mod_aiactivities'),
+            'review_at_end' => get_string('ps_flow_review_at_end', 'mod_aiactivities'),
+        ]);
+        $mform->addHelpButton('ps_flow', 'ps_flow', 'mod_aiactivities');
+        $mform->addElement('text', 'ps_passMark', get_string('ps_passmark', 'mod_aiactivities'), ['size' => 4]);
+        $mform->setType('ps_passMark', PARAM_INT);
+        $mform->addHelpButton('ps_passMark', 'ps_passmark', 'mod_aiactivities');
+        $mform->addElement('text', 'ps_attempts', get_string('ps_attempts', 'mod_aiactivities'), ['size' => 4]);
+        $mform->setType('ps_attempts', PARAM_INT);
+        $mform->addElement('text', 'ps_timeLimitMinutes', get_string('ps_timelimit', 'mod_aiactivities'), ['size' => 4]);
+        $mform->setType('ps_timeLimitMinutes', PARAM_INT);
+        foreach (
+            ['shuffleQuestions', 'shuffleAnswers', 'showCorrectAnswers', 'hints', 'certificate', 'lessonMenu',
+            'fullscreenButton'] as $key
+        ) {
+            $mform->addElement('advcheckbox', 'ps_' . $key, get_string('ps_' . strtolower($key), 'mod_aiactivities'));
+        }
+        $mform->addElement('select', 'ps_sounds', get_string('ps_sounds', 'mod_aiactivities'), [
+            'modern' => get_string('ps_sounds_modern', 'mod_aiactivities'),
+            'playful' => get_string('ps_sounds_playful', 'mod_aiactivities'),
+            'minimal' => get_string('ps_sounds_minimal', 'mod_aiactivities'),
+            'off' => get_string('ps_sounds_off', 'mod_aiactivities'),
+        ]);
+        $mform->addElement('select', 'ps_theme', get_string('ps_theme', 'mod_aiactivities'), [
+            'auto' => get_string('ps_theme_auto', 'mod_aiactivities'),
+            'light' => get_string('ps_theme_light', 'mod_aiactivities'),
+            'dark' => get_string('ps_theme_dark', 'mod_aiactivities'),
+        ]);
+        if (
+            \mod_aiactivities\local\responsible_ai::learner_notice_enabled()
+                && \mod_aiactivities\local\responsible_ai::teacher_may_hide_notice()
+        ) {
+            $mform->addElement('advcheckbox', 'ps_aiNotice', get_string('ps_ainotice', 'mod_aiactivities'));
+            $mform->addHelpButton('ps_aiNotice', 'ps_ainotice', 'mod_aiactivities');
+            $mform->setDefault('ps_aiNotice', 1);
+        }
+        foreach (aiactivities_player_setting_defaults() as $key => $default) {
+            if ($key !== 'showCredit') {
+                $mform->setDefault('ps_' . $key, is_bool($default) ? (int)$default : $default);
+            }
+        }
 
         $this->standard_coursemodule_elements();
 
@@ -98,6 +145,19 @@ class mod_aiactivities_mod_form extends moodleform_mod {
         parent::data_postprocessing($data);
         $suffix = $this->get_suffix();
         $data->completionallcorrect = !empty($data->{"completionallcorrect$suffix"}) ? 1 : 0;
+        $settings = [];
+        foreach (aiactivities_player_setting_defaults() as $key => $default) {
+            if (isset($data->{'ps_' . $key})) {
+                $settings[$key] = is_bool($default) ? !empty($data->{'ps_' . $key})
+                    : (is_int($default) ? (int)$data->{'ps_' . $key} : (string)$data->{'ps_' . $key});
+            }
+        }
+        if (isset($data->ps_aiNotice)) {
+            $settings['aiNotice'] = !empty($data->ps_aiNotice);
+        }
+        if ($settings) {
+            $data->playersettings = json_encode($settings);
+        }
     }
 
     /**
@@ -112,6 +172,15 @@ class mod_aiactivities_mod_form extends moodleform_mod {
         if (isset($defaultvalues['completionallcorrect'])) {
             $defaultvalues["completionallcorrect$suffix"] = $defaultvalues['completionallcorrect'];
         }
+        if (!empty($defaultvalues['instance'])) {
+            $settings = aiactivities_player_settings((object)['playersettings' => $defaultvalues['playersettings'] ?? '']);
+            foreach ($settings as $key => $value) {
+                $defaultvalues['ps_' . $key] = is_bool($value) ? (int)$value : $value;
+            }
+            $stored = json_decode((string)($defaultvalues['playersettings'] ?? ''), true);
+            $shown = !is_array($stored) || !array_key_exists('aiNotice', $stored) || !empty($stored['aiNotice']);
+            $defaultvalues['ps_aiNotice'] = $shown ? 1 : 0;
+        }
     }
 
     /**
@@ -123,6 +192,14 @@ class mod_aiactivities_mod_form extends moodleform_mod {
      */
     public function validation($data, $files) {
         $errors = parent::validation($data, $files);
+        if (isset($data['ps_passMark']) && ($data['ps_passMark'] < 0 || $data['ps_passMark'] > 100)) {
+            $errors['ps_passMark'] = get_string('ps_passmark_error', 'mod_aiactivities');
+        }
+        foreach (['ps_attempts' => 99, 'ps_timeLimitMinutes' => 600] as $field => $max) {
+            if (isset($data[$field]) && ($data[$field] < 0 || $data[$field] > $max)) {
+                $errors[$field] = get_string('ps_range_error', 'mod_aiactivities', $max);
+            }
+        }
         return $errors;
     }
 }

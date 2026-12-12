@@ -194,7 +194,7 @@ class byok {
         $result = self::service('/api/aiactivities-regenerate-audio', [
             'siteId' => $siteid,
             'apiKey' => $apikey,
-            'activities' => $activities,
+            'activities' => \aiactivities_for_narration($activities),
             'voiceLanguage' => $payload['language'] ?? 'en-AU',
             'voiceId' => $payload['voiceId'] ?? 'Zephyr',
         ], 180);
@@ -202,7 +202,13 @@ class byok {
             !empty($result['ok']) && !empty($result['activities']) && is_array($result['activities'])
                 && count($result['activities']) === count($activities)
         ) {
-            return $result['activities'];
+            // Only the narration is taken from the answer.
+            $activities = array_values($activities);
+            foreach (array_values($result['activities']) as $i => $narrated) {
+                if (is_array($narrated) && isset($narrated['audioData']) && is_string($narrated['audioData'])) {
+                    $activities[$i]['audioData'] = $narrated['audioData'];
+                }
+            }
         }
         return $activities;
     }

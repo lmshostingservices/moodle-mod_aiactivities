@@ -88,6 +88,18 @@ class restore_aiactivities_activity_structure_step extends restore_activity_stru
             // Backups taken before release 1.10.0 carry no type restriction.
             $data->activitytypes = \mod_aiactivities\local\activity_types::ALL;
         }
+        // Backups taken before 2.0.0 hold the eight-type format and 1.x type names: bring them to the player's.
+        $data->activitytypes = \mod_aiactivities\local\activity_types::to_stored_value(
+            \mod_aiactivities\local\activity_types::parse((string)$data->activitytypes)
+        );
+        if (!empty($data->activitiesjson)) {
+            $decoded = json_decode((string)\mod_aiactivities\manifest_storage::decompress($data->activitiesjson), true);
+            if (is_array($decoded) && array_filter($decoded, [\mod_aiactivities\local\quiz_format::class, 'is_legacy'])) {
+                $data->activitiesjson = \mod_aiactivities\manifest_storage::compress(
+                    json_encode(\mod_aiactivities\local\quiz_format::normalise($decoded))
+                );
+            }
+        }
 
         $newitemid = $DB->insert_record('aiactivities', $data);
         $this->apply_activity_instance($newitemid);
@@ -112,6 +124,12 @@ class restore_aiactivities_activity_structure_step extends restore_activity_stru
         }
         if (!empty($data->timemodified)) {
             $data->timemodified = $this->apply_date_offset($data->timemodified);
+        }
+        // Progress from before 2.0.0 does not fit the new player: an unfinished attempt starts again.
+        if (!\aiactivities_is_player_state(json_decode((string)($data->progressjson ?? ''), true)) && empty($data->status)) {
+            $data->progressjson = '';
+            $data->currentactivity = 0;
+            $data->completedcount = 0;
         }
 
         $newitemid = $DB->insert_record('aiactivities_attempts', $data);

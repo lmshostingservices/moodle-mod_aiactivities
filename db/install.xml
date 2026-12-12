@@ -29,6 +29,7 @@
         <FIELD NAME="removecount" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Activities a teacher removed from the current set"/>
         <FIELD NAME="previewedcount" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Activities the releasing teacher opened before releasing the current set"/>
         <FIELD NAME="reviewseconds" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Seconds the releasing teacher spent on the review before releasing the current set"/>
+        <FIELD NAME="playersettings" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON: the player settings the teacher chose (flow, hints, sounds and so on)"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
       </FIELDS>

@@ -25,6 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->dirroot . '/mod/aiactivities/backup/moodle2/restore_aiactivities_stepslib.php');
+require_once($CFG->dirroot . '/mod/aiactivities/lib.php');
 
 /**
  * Restore task for mod_aiactivities

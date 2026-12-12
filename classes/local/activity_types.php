@@ -36,18 +36,78 @@ class activity_types {
     public const ALL = 'all';
 
     /**
-     * Every activity type the player can render, in the order shown to teachers.
+     * Every activity type the LMS Labs player shows, in the order shown to teachers: the twenty
+     * scormquiz.app types, then Flashcards.
      */
     private const TYPES = [
-        'cardselect' => 'js_type_cardselect',
-        'truefalseswipe' => 'js_type_truefalse',
-        'fillinblank' => 'js_type_fillinblank',
+        'single' => 'js_type_single',
+        'multiple' => 'js_type_multiple',
+        'image_cards' => 'js_type_image_cards',
+        'true_false' => 'js_type_true_false',
+        'multi_true_false' => 'js_type_multi_true_false',
         'matching' => 'js_type_matching',
+        'category_sort' => 'js_type_category_sort',
         'ordering' => 'js_type_ordering',
-        'columnsort' => 'js_type_columnsort',
-        'categorysort' => 'js_type_categorysort',
+        'fill_gap' => 'js_type_fill_gap',
+        'drag_words' => 'js_type_drag_words',
+        'select_words' => 'js_type_select_words',
+        'dropdown_gaps' => 'js_type_dropdown_gaps',
+        'hotspot' => 'js_type_hotspot',
+        'label_diagram' => 'js_type_label_diagram',
+        'slider' => 'js_type_slider',
+        'scenario' => 'js_type_scenario',
+        'risk_matrix' => 'js_type_risk_matrix',
+        'swipe' => 'js_type_swipe',
+        'odd_one_out' => 'js_type_odd_one_out',
+        'spot_mistake' => 'js_type_spot_mistake',
         'flashcards' => 'js_type_flashcards',
     ];
+
+    /** The FontAwesome icon for each type in the teacher's picker. */
+    private const ICONS = [
+        'single' => 'fa-circle-dot', 'multiple' => 'fa-square-check', 'image_cards' => 'fa-images',
+        'true_false' => 'fa-scale-balanced', 'multi_true_false' => 'fa-list-check', 'matching' => 'fa-link',
+        'category_sort' => 'fa-layer-group', 'ordering' => 'fa-arrow-down-1-9', 'fill_gap' => 'fa-i-cursor',
+        'drag_words' => 'fa-hand-pointer', 'select_words' => 'fa-highlighter', 'dropdown_gaps' => 'fa-caret-down',
+        'hotspot' => 'fa-crosshairs', 'label_diagram' => 'fa-tags', 'slider' => 'fa-sliders',
+        'scenario' => 'fa-code-branch', 'risk_matrix' => 'fa-table-cells', 'swipe' => 'fa-left-right',
+        'odd_one_out' => 'fa-circle-exclamation', 'spot_mistake' => 'fa-bug', 'flashcards' => 'fa-clone',
+    ];
+
+    /** The 1.x types, and the type each became in 2.0, so a stored restriction keeps its meaning. */
+    public const LEGACY_MAP = [
+        'cardselect' => 'single',
+        'truefalseswipe' => 'swipe',
+        'fillinblank' => 'drag_words',
+        'columnsort' => 'swipe',
+        'categorysort' => 'category_sort',
+    ];
+
+    /** Types the engine adds on top of the scormquiz.app twenty (rendered by this plugin's player build). */
+    public const EXTRAS = ['flashcards'];
+
+    /**
+     * The FontAwesome icon class for a type.
+     *
+     * @param string $type An activity type identifier.
+     * @return string The icon class.
+     */
+    public static function icon(string $type): string {
+        return self::ICONS[$type] ?? 'fa-shapes';
+    }
+
+    /**
+     * Every type's label, for the teacher interface.
+     *
+     * @return array type => localised label.
+     */
+    public static function labels(): array {
+        $out = [];
+        foreach (self::TYPES as $type => $key) {
+            $out[$type] = get_string($key, 'mod_aiactivities');
+        }
+        return $out;
+    }
 
     /**
      * All known activity type identifiers.
@@ -80,6 +140,7 @@ class activity_types {
      */
     public static function parse(string $list): array {
         $wanted = array_filter(array_map('trim', explode(',', $list)));
+        $wanted = array_map(fn($t) => self::LEGACY_MAP[$t] ?? $t, $wanted);
         if (!$wanted) {
             return self::all();
         }
