@@ -212,7 +212,7 @@ final class quiz_format_test extends \advanced_testcase {
         $calls = [];
         $engine::$enginecall = function (string $path, array $body) use (&$calls) {
             $calls[] = $path;
-            if ($path === '/api/engine/v1/prompt') {
+            if ($path === '/api/aiactivities-engine/prompt') {
                 return ['system' => 'SYS', 'user' => 'USER', 'repairIntro' => 'Fix:'];
             }
             $good = ['id' => 'q1', 'type' => 'true_false', 'prompt' => 'True?', 'statement' => 'PPE is last', 'answer' => true];
@@ -233,7 +233,8 @@ final class quiz_format_test extends \advanced_testcase {
         $engine::$aicall = null;
         $this->assertTrue($result['ok']);
         $this->assertCount(2, $result['activities']);
-        $this->assertSame(['/api/engine/v1/prompt', '/api/engine/v1/check', '/api/engine/v1/check'], $calls);
+        $check = '/api/aiactivities-engine/check';
+        $this->assertSame(['/api/aiactivities-engine/prompt', $check, $check], $calls);
         $this->assertStringContainsString('Question q2: bad', $users[1]);
     }
 }

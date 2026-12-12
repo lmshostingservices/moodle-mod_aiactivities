@@ -56,7 +56,7 @@ if ($hassiteconfig) {
         'mod_aiactivities/engineurl',
         get_string('engineurl', 'mod_aiactivities'),
         get_string('engineurl_desc', 'mod_aiactivities'),
-        'https://scormquiz.app',
+        '',
         PARAM_URL
     ));
 

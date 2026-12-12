@@ -10,7 +10,8 @@ one out, spot the mistake and Flashcards. Learners work through them in the LMS 
 scormquiz.app packages use), with a lesson menu on the left. Optional scenario mode wraps every activity
 in a workplace context, and optional AI narration reads each activity aloud.
 
-The player is bundled in `player/` (see `thirdpartylibs.xml`). Its source is in
+The player is bundled in `player/` (see `thirdpartylibs.xml`). The question writer runs on the LMS Labs
+service (`lms-labs.com`), which keeps its own copy of the quiz engine. Its source is in
 `lmshostingservices/scormquiz-app` (`player/`); rebuild it with
 `node scripts/build-moodle-player.mjs --out <this plugin>/player`.
 
@@ -33,8 +34,8 @@ this plugin sends the following to the generation service configured in the plug
 * the site ID and API key that identify the subscription.
 
 A site that writes on its own AI key (Bring your own AI) sends the learning content and the same options to
-the LMS Labs quiz engine (`https://scormquiz.app` by default, setting *Quiz engine URL*) to get the prompt,
-and sends the AI's answer back to have it checked. Nothing is charged there.
+the same service to get the quiz engine's prompt, and sends the AI's answer back to have it checked. Nothing
+is charged for that.
 
 **No student data is ever sent.** Student progress is stored only in your Moodle database.
 This is declared through Moodle's Privacy API, and appears in your site's data registry.

@@ -676,7 +676,7 @@ function aiactivities_build_generation_payload(
         'content' => $content,
         'language' => $options['language'],
         'activityCount' => $options['activitycount'],
-        // From 2.0 the set is written by the LMS Labs quiz engine (the one scormquiz.app runs), in its format.
+        // From 2.0 the set is written by the LMS Labs quiz engine (run by the LMS Labs service), in its format.
         'format' => 'quiz',
         'engine' => aiactivities_engine_request($content, $options),
     ];

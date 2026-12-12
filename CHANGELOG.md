@@ -32,9 +32,9 @@ new sets to use all 21 types (until then new sets still arrive in the old eight 
 - The attempt keeps the learner's best first-try score.
 
 ### Changed
-- Sets are written by the LMS Labs quiz engine (the scormquiz.app engine, one Quality Rulebook for both). A site
-  on its own AI key (Bring your own AI) gets the engine's prompt and checks from `https://scormquiz.app`
-  (setting *Quiz engine URL*); no credits are spent there and only the writing runs on the site's key.
+- Sets are written by the LMS Labs quiz engine, run by the LMS Labs service itself (its own copy of the engine
+  behind scormquiz.app). A site on its own AI key (Bring your own AI) gets the engine's prompt and checks from
+  the same service; no credits are spent for that and only the writing runs on the site's key.
 - Completion "Student must finish every activity": complete when the learner reaches the results screen.
 - The 1.x types convert as: card select to single answer, column sort and true/false swipe to swipe cards,
   category sort to category sort, fill in the blank to drag words, matching, ordering and flashcards unchanged.

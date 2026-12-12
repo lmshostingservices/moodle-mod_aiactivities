@@ -89,7 +89,7 @@ class engine {
     /**
      * Writes a set in the 2.0 format on the site's own AI, with the LMS Labs quiz engine's prompt and rules.
      *
-     * The engine (the one scormquiz.app runs) builds the prompt for a JSON-mode provider and checks the answer,
+     * The engine (on the LMS Labs service) builds the prompt for a JSON-mode provider and checks the answer,
      * so a set written on the site's own AI follows exactly the rules of one written on LMS Labs credits. It
      * spends nothing; only the writing itself runs on the site's key.
      *
@@ -107,14 +107,14 @@ class engine {
         $extras = array_values(array_intersect($picked, ['flashcards']));
         $count = max(1, (int)($req['numQuestions'] ?? 5));
 
-        $prompt = $post('/api/engine/v1/prompt', $req);
+        $prompt = $post('/api/aiactivities-engine/prompt', $req);
         if (!is_array($prompt) || empty($prompt['system']) || empty($prompt['user'])) {
             $error = $prompt['error'] ?? 'The LMS Labs quiz engine could not be reached. Please try again.';
             throw new http_error(502, (string)$error);
         }
         $options = ['maxtokens' => min(64000, max(8000, $count * 1600)), 'json' => true, 'temperature' => 0.7];
         $answer = (self::$aicall)((string)$prompt['system'], (string)$prompt['user'], $options);
-        $checked = $post('/api/engine/v1/check', ['answer' => $answer, 'extras' => $extras]);
+        $checked = $post('/api/aiactivities-engine/check', ['answer' => $answer, 'extras' => $extras]);
         $quiz = is_array($checked) ? ($checked['quiz'] ?? null) : null;
         $problems = is_array($checked) ? (array)($checked['problems'] ?? []) : [];
 
@@ -125,7 +125,7 @@ class engine {
                 "\n" . implode("\n", array_map('strval', $problems));
             try {
                 $again = (self::$aicall)((string)$prompt['system'], $repair, $options);
-                $second = $post('/api/engine/v1/check', ['answer' => $again, 'extras' => $extras]);
+                $second = $post('/api/aiactivities-engine/check', ['answer' => $again, 'extras' => $extras]);
                 $better = is_array($second) ? ($second['quiz'] ?? null) : null;
                 if ($better && count($better['questions'] ?? []) >= count($quiz['questions'] ?? [])) {
                     $quiz = $better;
@@ -147,16 +147,16 @@ class engine {
     }
 
     /**
-     * POST to the LMS Labs quiz engine.
+     * POST to the LMS Labs quiz engine, on the LMS Labs service (or the Quiz engine URL, when one is set).
      *
-     * @param string $path For example /api/engine/v1/prompt.
+     * @param string $path For example /api/aiactivities-engine/prompt.
      * @param array $body
      * @return array|null The decoded answer.
      */
     protected static function engine_post(string $path, array $body): ?array {
         global $CFG;
         require_once($CFG->libdir . '/filelib.php');
-        $base = rtrim(trim((string)get_config('mod_aiactivities', 'engineurl')) ?: 'https://scormquiz.app', '/');
+        $base = rtrim(trim((string)get_config('mod_aiactivities', 'engineurl')) ?: \aiactivities_get_api_base(), '/');
         $curl = new \curl();
         $curl->setopt([
             'CURLOPT_TIMEOUT' => 60,
