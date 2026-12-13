@@ -2,6 +2,15 @@
 
 All notable changes to this plugin will be documented in this file.
 
+## [2.0.1] - 2026-12-13
+
+Follows 2.0.0. A small fix. **What you need to do:** nothing.
+
+### Fixed
+- **Credits badge spacing with the Premium SaaS theme.** The balance and the word "credits" ran together
+  ("1250credits") because the theme's badge style removed the gap between them. The credits badge and the
+  "Your own AI" badge now keep their spacing under Premium SaaS, Boost and any other theme.
+
 ## [2.0.0] - 2026-12-12
 
 Follows 1.13.2. A major release: learners get the LMS Labs player (the one scormquiz.app packages use) with

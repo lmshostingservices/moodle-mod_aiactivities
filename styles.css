@@ -3944,8 +3944,9 @@
     gap: var(--mds-spacing-xs);
     flex-wrap: wrap;
 }
-.ala-container .ala-byok-badge,
-.ala-container .ala-credits-badge {
+/* [class] matches the theme's .mds-badge[class] rule, so these always win over its gap: 0. */
+.ala-container .mds-badge[class].ala-byok-badge,
+.ala-container .mds-badge[class].ala-credits-badge {
     display: inline-flex;
     align-items: center;
     gap: var(--mds-spacing-xs);

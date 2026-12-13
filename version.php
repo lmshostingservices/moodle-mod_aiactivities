@@ -27,9 +27,9 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_aiactivities';
-$plugin->version   = 2026121201;
+$plugin->version   = 2026121300;
 $plugin->requires  = 2024042200; // Moodle 4.4.
 $plugin->supported = [404, 503];  // Moodle 4.4 to 5.3.
 $plugin->maturity  = MATURITY_STABLE;
-$plugin->release   = '2.0.0';
-$plugin->release_prev = '1.13.2';
+$plugin->release   = '2.0.1';
+$plugin->release_prev = '2.0.0';

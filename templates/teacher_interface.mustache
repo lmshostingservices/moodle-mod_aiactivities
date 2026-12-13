@@ -51,14 +51,14 @@
         <span class="lx-eyebrow ala-eyebrow">{{#str}}teacher_eyebrow, mod_aiactivities{{/str}}</span>
         <div class="ala-teacher-badges">
             {{#ownai.any}}
-            <span class="mds-badge badge mds-badge--success mds-badge--subtle ala-byok-badge" title="{{#str}}byok_badge_title, mod_aiactivities{{/str}}">
+            <span class="mds-badge badge mds-badge--success mds-badge--subtle mds-badge--has-icon ala-byok-badge" title="{{#str}}byok_badge_title, mod_aiactivities{{/str}}">
                 <i class="fa-solid fa-microchip" aria-hidden="true"></i>
                 <span class="ala-byok-badge-label">{{#str}}byok_badge, mod_aiactivities{{/str}}</span>
                 <span class="ala-byok-badge-detail">{{ownai.label}}</span>
             </span>
             {{/ownai.any}}
             {{^ownai.text}}
-            <span class="mds-badge badge mds-badge--primary mds-badge--subtle ala-credits-badge">
+            <span class="mds-badge badge mds-badge--primary mds-badge--subtle mds-badge--has-icon ala-credits-badge">
                 <i class="fa-solid fa-coins" aria-hidden="true"></i>
                 <span id="ala-credits-value">--</span>
                 <span class="ala-credits-label">{{#str}}credits_label, mod_aiactivities{{/str}}</span>
