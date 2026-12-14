@@ -116,8 +116,8 @@ switch ($action) {
         }
 
         // The credentials are sent in the request body so that they do not
-        // appear in web server or proxy logs. Older deployments of the service
-        // only accept them as query parameters, so fall back to that form.
+        // appear in web server or proxy logs. Redirects are not followed: the
+        // configured API URL must be the final URL, not one that redirects to it.
         $curl = aiactivities_api_curl(30);
         $curl->setHeader(['Content-Type: application/json']);
         $response = $curl->post(
@@ -125,17 +125,6 @@ switch ($action) {
             json_encode(['siteId' => $siteid, 'apiKey' => $apikey])
         );
         $httpcode = (int)$curl->info['http_code'];
-
-        // A service that only accepts the credentials as query parameters can
-        // answer a JSON POST in several ways, so the fallback covers all of
-        // them. Note that redirects are not followed: the configured API URL
-        // must be the final URL, not one that redirects to it.
-        if (in_array($httpcode, [301, 302, 303, 307, 308, 400, 403, 405, 406, 415, 501], true)) {
-            $curl = aiactivities_api_curl(30);
-            $query = http_build_query(['siteId' => $siteid, 'apiKey' => $apikey], '', '&');
-            $response = $curl->get($apibase . '/api/credits?' . $query);
-            $httpcode = (int)$curl->info['http_code'];
-        }
 
         if ($httpcode === 200) {
             $result = json_decode($response, true);

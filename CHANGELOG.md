@@ -2,6 +2,16 @@
 
 All notable changes to this plugin will be documented in this file.
 
+## [2.0.2] - 2026-12-14
+
+Follows 2.0.1. A security fix. **What you need to do:** nothing.
+
+### Fixed
+
+- The credit balance check no longer falls back to putting the Site ID and API key in the web
+  address when the service refuses the request. They are only ever sent in the request body, so
+  they are never written to web server or proxy logs.
+
 ## [2.0.1] - 2026-12-13
 
 Follows 2.0.0. A small fix. **What you need to do:** nothing.
