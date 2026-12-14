@@ -34,7 +34,7 @@ class renderer extends plugin_renderer_base {
     private const MIN_ACTIVITIES = 5;
 
     /** @var int The most activities the generation service produces. */
-    private const MAX_ACTIVITIES = 20;
+    private const MAX_ACTIVITIES = 30;
 
     /**
      * Voice identifiers offered for narration, keyed by voice gender.

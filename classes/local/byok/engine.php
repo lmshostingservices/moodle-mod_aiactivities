@@ -867,7 +867,7 @@ SCENARIO WORKER LEVEL: Every character in the scenarios must be at the "' . self
             'apiKey' => ['string', 1, null, null],
             'content' => ['string', 50, 50000, null],
             'language' => ['string', null, null, 'en-AU'],
-            'activityCount' => ['int', 3, 20, 5],
+            'activityCount' => ['int', 3, 30, 5],
             'sessionMinutes' => ['int', 1, 1440, false],
             'activityMinutes' => ['int', 1, 20, 4],
             'scenarioMode' => ['bool', null, null, false],

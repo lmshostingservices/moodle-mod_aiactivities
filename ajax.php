@@ -626,7 +626,7 @@ switch ($action) {
 function aiactivities_read_generation_options(): array {
     return [
         'language' => optional_param('language', 'en-AU', PARAM_TEXT),
-        'activitycount' => max(5, min(20, optional_param('activitycount', 5, PARAM_INT))),
+        'activitycount' => max(5, min(30, optional_param('activitycount', 5, PARAM_INT))),
         'scenariomode' => optional_param('scenariomode', '0', PARAM_TEXT) === '1',
         'scenario' => [
             'scenarioCountry' => trim(optional_param('scenariocountry', '', PARAM_TEXT)),

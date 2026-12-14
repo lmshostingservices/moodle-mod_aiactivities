@@ -2,6 +2,21 @@
 
 All notable changes to this plugin will be documented in this file.
 
+## [2.0.3] - 2026-12-14
+
+Follows 2.0.2. Player and authoring improvements. **What you need to do:** nothing.
+
+### Changed
+
+- **Up to 30 activities per set.** Raised the maximum activity count from 20 to 30 so teachers can include all 21 activity types and more in a single set.
+- **Numbered progress circles.** Replaced the top progress dots with numbered circles (Moodle blue for the current question, green for completed or correct, red for not completed or incorrect) with added spacing above and below.
+- **Risk Matrix learning upgrade.** Added plain-English WHS/ISO 31000 meanings under every likelihood and consequence label (for example, Catastrophic — Multiple fatalities), a guided two-step Likelihood then Consequence picker with row and column crosshairs, animated cell landing, and a live risk summary with action guidance.
+- **Voiceover reads questions and feedback.** When voiceover is enabled by the teacher, clicking Listen reads the question and automatically reads feedback after checking an answer, with a Listen to feedback button for replay. When disabled by the teacher, voiceover stays off.
+
+### Fixed
+
+- **Fullscreen start and finish screen alignment.** Removed an invisible layout row from the decorative hero background so both the start screen and finish screen sit cleanly near the top in fullscreen.
+
 ## [2.0.2] - 2026-12-14
 
 Follows 2.0.1. A security fix. **What you need to do:** nothing.
