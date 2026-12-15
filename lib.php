@@ -724,8 +724,12 @@ function aiactivities_save_player_state(stdClass $instance, int $attemptid, stri
         return ['ok' => false, 'error' => get_string('invalidattempt', 'mod_aiactivities')];
     }
     if ($state !== '') {
+        // Size first: an oversized body is refused before it is parsed.
+        if (strlen($state) > 500000) {
+            return ['ok' => false, 'error' => get_string('error_invalid_progress', 'mod_aiactivities')];
+        }
         $decoded = json_decode($state, true);
-        if (!aiactivities_is_player_state($decoded) || strlen($state) > 500000) {
+        if (!aiactivities_is_player_state($decoded)) {
             return ['ok' => false, 'error' => get_string('error_invalid_progress', 'mod_aiactivities')];
         }
         $total = count(aiactivities_get_set($instance));

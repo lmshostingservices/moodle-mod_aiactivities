@@ -2,6 +2,15 @@
 
 All notable changes to this plugin will be documented in this file.
 
+## [2.0.4] - 2026-12-15
+
+Follows 2.0.3. Hardening after a full audit on Moodle 5.3. **What you need to do:** nothing.
+
+### Fixed
+
+- The voice settings now accept only a male or female voice and a plain voice ID, so nothing else can be stored or sent to the voice service.
+- A progress save that is too large is refused before it is read, instead of after.
+
 ## [2.0.3] - 2026-12-14
 
 Follows 2.0.2. Player and authoring improvements. **What you need to do:** nothing.

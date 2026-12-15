@@ -148,6 +148,8 @@ final class quiz_format_test extends \advanced_testcase {
 
         $this->assertTrue(aiactivities_save_player_state($record, (int)$attempt->id, $state, null)['ok']);
         $this->assertFalse(aiactivities_save_player_state($record, (int)$attempt->id, '{"progress":1}', null)['ok']);
+        // An oversized body is refused whatever it holds.
+        $this->assertFalse(aiactivities_save_player_state($record, (int)$attempt->id, str_repeat(' ', 500001), null)['ok']);
         $saved = $DB->get_record('aiactivities_attempts', ['id' => $attempt->id]);
         $this->assertSame($state, aiactivities_player_state((string)$saved->progressjson));
         $this->assertEquals(1, $saved->completedcount);

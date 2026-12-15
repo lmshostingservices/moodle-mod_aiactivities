@@ -312,8 +312,8 @@ switch ($action) {
         $update = new stdClass();
         $update->id = $instance->id;
         $update->voiceoverenabled = ($voiceoverenabled === '1') ? 1 : 0;
-        $update->voicegender = clean_param(optional_param('voicegender', 'female', PARAM_TEXT), PARAM_TEXT);
-        $update->voiceid = clean_param(optional_param('voiceid', 'Zephyr', PARAM_TEXT), PARAM_TEXT);
+        $update->voicegender = aiactivities_clean_voicegender(optional_param('voicegender', 'female', PARAM_ALPHA));
+        $update->voiceid = optional_param('voiceid', 'Zephyr', PARAM_ALPHANUMEXT);
         $update->timemodified = time();
         $DB->update_record('aiactivities', $update);
 
@@ -332,7 +332,7 @@ switch ($action) {
             'apiKey' => $apikey,
             'activities' => aiactivities_for_narration($activities),
             'voiceLanguage' => optional_param('voicelanguage', 'en-AU', PARAM_TEXT),
-            'voiceId' => clean_param(optional_param('voiceid', 'Zephyr', PARAM_TEXT), PARAM_TEXT),
+            'voiceId' => optional_param('voiceid', 'Zephyr', PARAM_ALPHANUMEXT),
         ];
 
         // Narrated on the site's own voice when Bring your own AI covers voice, otherwise by LMS Labs.
@@ -619,6 +619,16 @@ switch ($action) {
 }
 
 /**
+ * Limits a voice gender value to the two the service understands.
+ *
+ * @param string $gender The gender as sent by the browser.
+ * @return string Either male or female.
+ */
+function aiactivities_clean_voicegender(string $gender): string {
+    return strtolower($gender) === 'male' ? 'male' : 'female';
+}
+
+/**
  * Reads the generation options from the current request.
  *
  * @return array The generation options.
@@ -636,8 +646,8 @@ function aiactivities_read_generation_options(): array {
             'scenarioJobRoles' => trim(optional_param('scenariojobroles', '', PARAM_TEXT)),
         ],
         'voiceoverenabled' => optional_param('voiceoverenabled', '0', PARAM_TEXT) === '1',
-        'voicegender' => clean_param(optional_param('voicegender', 'female', PARAM_TEXT), PARAM_TEXT),
-        'voiceid' => clean_param(optional_param('voiceid', 'Zephyr', PARAM_TEXT), PARAM_TEXT),
+        'voicegender' => aiactivities_clean_voicegender(optional_param('voicegender', 'female', PARAM_ALPHA)),
+        'voiceid' => optional_param('voiceid', 'Zephyr', PARAM_ALPHANUMEXT),
         'activitytypes' => \mod_aiactivities\local\activity_types::parse(
             optional_param('activitytypes', '', PARAM_TEXT)
         ),
